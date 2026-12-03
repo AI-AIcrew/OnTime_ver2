@@ -5,10 +5,11 @@ from datetime import date, datetime, time, timedelta
 
 import streamlit as st
 from dotenv import load_dotenv
-from openai import OpenAI
+from google import genai
+from google.genai import types
 
 # =========================================================
-# OnTime | AI 일정 분석 및 출발시간 계산 웹 서비스
+# OnTime | Gemini AI 일정 분석 및 출발시간 계산 웹 서비스
 # 실행: streamlit run app.py
 # =========================================================
 
@@ -30,15 +31,15 @@ LABEL_TO_MOBILITY = {v: k for k, v in MOBILITY_LABELS.items()}
 BUFFER_OPTIONS = [5, 10, 15, 20, 30, 45, 60]
 
 
-def get_openai_client():
-    """환경변수 또는 Streamlit Cloud Secrets에서 OPENAI_API_KEY를 안전하게 읽습니다."""
-    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+def get_gemini_client():
+    """환경변수 또는 Streamlit Cloud Secrets에서 GEMINI_API_KEY를 안전하게 읽습니다."""
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         try:
-            api_key = st.secrets.get("OPENAI_API_KEY", "").strip()
+            api_key = st.secrets.get("GEMINI_API_KEY", "").strip()
         except Exception:
             api_key = ""
-    return OpenAI(api_key=api_key) if api_key else None
+    return genai.Client(api_key=api_key) if api_key else None
 
 
 def parse_date(value, fallback):
@@ -80,11 +81,11 @@ def normalize_mobility(value):
 
 
 def analyze_schedule_with_ai(user_text):
-    """자연어 일정에서 입력 폼에 사용할 정보를 추출합니다."""
-    client = get_openai_client()
+    """Gemini AI를 이용해 자연어 일정에서 입력 폼에 사용할 정보를 추출합니다."""
+    client = get_gemini_client()
     if client is None:
         raise RuntimeError(
-            "OPENAI_API_KEY가 설정되지 않았습니다. Streamlit Secrets 또는 .env 파일에 API 키를 입력해 주세요."
+            "GEMINI_API_KEY가 설정되지 않았습니다. Streamlit Secrets 또는 .env 파일에 API 키를 입력해 주세요."
         )
 
     system_prompt = """
@@ -108,16 +109,16 @@ def analyze_schedule_with_ai(user_text):
 }
 현재 날짜나 시간 등 입력에 없는 정보는 만들어내지 않는다.
 """
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_text},
-        ],
-        response_format={"type": "json_object"},
-        temperature=0.1,
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=user_text,
+        config=types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            response_mime_type="application/json",
+            temperature=0.1,
+        ),
     )
-    content = response.choices[0].message.content or "{}"
+    content = response.text or "{}"
     result = json.loads(content)
     if not isinstance(result, dict):
         raise ValueError("AI 응답을 일정 정보로 해석하지 못했습니다.")
@@ -166,7 +167,7 @@ for key, value in defaults.items():
 
 # ---------- 메인 화면 UI ----------
 st.title("⏰ OnTime")
-st.caption("AI 일정 정보 추출 · 출발시간 역산 · 일정 요약 저장 웹 서비스")
+st.caption("Gemini AI 일정 정보 추출 · 출발시간 역산 · 일정 요약 저장 웹 서비스")
 st.write(
     "일정의 시작 시간과 이동·준비 시간을 입력하면, "
     "늦지 않도록 준비를 시작해야 하는 시간과 실제 출발시간을 계산합니다."
@@ -184,10 +185,10 @@ with st.sidebar:
         """
     )
     st.divider()
-    if get_openai_client() is None:
-        st.warning("AI 자동 추출을 사용하려면 OPENAI_API_KEY 설정이 필요합니다. (직접 입력 계산은 바로 사용 가능)")
+    if get_gemini_client() is None:
+        st.warning("AI 자동 추출을 사용하려면 GEMINI_API_KEY 설정이 필요합니다. (직접 입력 계산은 바로 사용 가능)")
     else:
-        st.success("AI 일정 분석 사용 가능")
+        st.success("Gemini AI 일정 분석 사용 가능")
 
 
 # ---------- 1. 자연어 입력 및 AI 분석 ----------
@@ -197,15 +198,15 @@ st.text_area(
     key="natural_text",
     height=100,
     max_chars=500,
-    placeholder="예: 11월 25일 오후 4시에 학교에서 캡스톤 발표가 있어. 집에서 자동차로 25분 걸리고 준비는 40분 필요해. 노트북과 발표자료 챙기기.",
+    placeholder="예: 12월 10일 오후 4시에 학교에서 캡스톤 발표가 있어. 집에서 자동차로 25분 걸리고 준비는 40분 필요해. 노트북과 발표자료 챙기기.",
 )
-if st.button("🤖 AI로 일정 정보 추출", use_container_width=True):
+if st.button("🤖 Gemini AI로 일정 정보 추출", use_container_width=True):
     raw_text = st.session_state.natural_text.strip()
     if not raw_text:
         st.warning("먼저 일정 내용을 입력해 주세요.")
     else:
         try:
-            with st.spinner("AI가 일정의 날짜·시간·장소·이동 정보를 확인하고 있습니다."):
+            with st.spinner("Gemini AI가 일정의 날짜·시간·장소·이동 정보를 확인하고 있습니다."):
                 extracted = analyze_schedule_with_ai(raw_text)
 
             if extracted.get("title"):
