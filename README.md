@@ -1,17 +1,14 @@
-# flutter_application_1
+# ⏰ OnTime - AI 일정 분석 및 출발시간 계산 웹 서비스
 
-A new Flutter project.
+자연어로 일정을 입력하면 AI가 날짜·시간·장소·이동 정보를 자동 추출하고, 늦지 않도록 준비를 시작해야 하는 시간과 실제 출발시간을 역산해 주는 웹 서비스입니다.
 
-## Getting Started
+## 주요 기능
+1. **AI 자연어 일정 추출**: 문장 속 날짜, 시작 시간, 출발지, 목적지, 이동수단을 자동으로 분석해 입력 폼에 채워줍니다.
+2. **출발시간 및 준비시간 역산**: 이동시간, 여유시간, 준비시간을 반영해 정확한 출발 시각을 계산합니다.
+3. **입력 예외 및 UI 결함 방어**: 도메인 외 비현실적 입력 차단, 글자수 상한 제한(`max_chars`), 공백 및 비정상 이동시간 검증을 지원합니다.
+4. **일정 요약 다운로드**: 계산된 결과를 TXT 또는 Markdown(`.md`) 파일로 즉시 저장할 수 있습니다.
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 로컬 실행 방법
+```bash
+pip install -r requirements.txt
+streamlit run app.py
