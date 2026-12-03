@@ -1,3 +1,4 @@
-streamlit
-google-genai
-python-dotenv
+Plaintext
+streamlit>=1.32.0
+google-genai>=0.8.0
+python-dotenv>=1.0.1
