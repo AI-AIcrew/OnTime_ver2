@@ -110,7 +110,7 @@ def analyze_schedule_with_ai(user_text):
 현재 날짜나 시간 등 입력에 없는 정보는 만들어내지 않는다.
 """
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=user_text,
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
