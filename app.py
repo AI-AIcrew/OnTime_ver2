@@ -882,7 +882,7 @@ coords = st.session_state.get("gps_coords")
 weather = fetch_current_weather(coords[0], coords[1]) if coords else fetch_current_weather()
 
 with st.sidebar:
-    brand("56px", "1.9rem")
+    brand("44px", "1.6rem")
     st.caption("늦지 않도록, 여유롭게")
 
     st.radio(
