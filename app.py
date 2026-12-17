@@ -246,7 +246,7 @@ CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap');
 .stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],[data-testid="stHeader"]{background:#FBF9F5;color:#5A3A28}
 .stApp p,.stApp label,.stApp input,.stApp textarea{font-family:"Gowun Dodum","Malgun Gothic",sans-serif}
-.block-container{max-width:100%!important;padding:2rem 2.2rem 3rem!important}
+.block-container{max-width:100%!important;padding:4rem 2.2rem 3rem!important}
 h1,h2,h3,h4{font-family:"Jua","Malgun Gothic",sans-serif!important;color:#5A3320!important;font-weight:400!important}
 [data-testid="stMarkdownContainer"] p,[data-testid="stCaptionContainer"],label{color:#5A3A28!important}
 [data-testid="stSidebar"],[data-testid="stSidebar"]>div{background:#FFF1DC}
