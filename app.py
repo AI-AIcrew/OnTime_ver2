@@ -244,4 +244,11 @@ def estimate_route_minutes(departure_name, destination_name, mobility_code, dep_
 
     if mobility_code == "car":
         est_minutes = car_minutes
-    elif mobility_code == "walk
+    elif mobility_code == "walk":
+        est_minutes = max(1, round((distance_km / 4.0) * 60))
+    elif mobility_code == "bicycle":
+        est_minutes = max(1, round((distance_km / 15.0) * 60))
+    elif mobility_code == "scooter":
+        est_minutes = max(1, round((distance_km / 18.0) * 60))
+    else:
+        est_minutes = car_minutes
