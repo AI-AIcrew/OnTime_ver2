@@ -259,6 +259,24 @@ input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"],[data-baseweb=
 .stButton>button[kind="primary"] p,.stFormSubmitButton>button[kind="primary"] p{color:#FFF!important}
 .stButton>button:disabled{opacity:.4}
 .st-key-cal,.st-key-today,div[data-testid="stExpander"],div[data-testid="stMetric"]{background:#FFFDF9;border:1.5px solid #EBD7BC;border-radius:20px;width:100%!important}
+div[data-testid="stExpander"] details,
+div[data-testid="stExpander"] summary,
+div[data-testid="stExpander"] summary:hover,
+div[data-testid="stExpander"] summary:focus{
+    background:#FFFDF9!important;
+    color:#5A3320!important;
+    border-radius:20px!important;
+}
+div[data-testid="stExpander"] summary p{
+    color:#5A3320!important;
+}
+div[data-testid="stExpander"] summary svg{
+    fill:#5A3320!important;
+    color:#5A3320!important;
+}
+div[data-testid="stExpander"] summary:hover{
+    background:#FFEBD0!important;
+}
 .st-key-cal{padding:20px 18px 28px!important;text-align:center}
 .st-key-today{border:2px solid #8B5A3C;background:#FFF3E0;padding:44px 24px 24px!important}
 div[data-testid="stMetric"]{padding:18px 20px!important}
