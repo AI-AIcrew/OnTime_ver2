@@ -1,3 +1,4 @@
+import base64
 import calendar
 import json
 import os
@@ -94,10 +95,10 @@ def delete_schedule(schedule_id):
 # OnTime 웜 베이지 색상 체계 및 상수
 # ============================================================================
 BG = "#FBF9F5"
-PRIMARY = "#B69A82"
-DARK = "#806B5C"
-TEXT = "#5B514A"
-BORDER = "#EAE2D9"
+PRIMARY = "#8B5A3C"
+DARK = "#5A3320"
+TEXT = "#5A3A28"
+BORDER = "#EBD7BC"
 MOBILITY = {"walk": "도보", "bicycle": "자전거", "scooter": "킥보드", "car": "자동차"}
 LABEL_TO_MOBILITY = {v: k for k, v in MOBILITY.items()}
 BUFFER_OPTIONS = [5, 10, 15, 20, 30, 45, 60]
@@ -218,72 +219,52 @@ def apply_weather_buffer(travel_minutes, mobility_code, weather):
     return travel_minutes, 0
 
 
-st.markdown(
-    f"""
+def bear(name, width, cls=""):
+    path = Path(__file__).resolve().parent / "assets" / f"{name}.png"
+    if path.exists():
+        src = base64.b64encode(path.read_bytes()).decode()
+        st.markdown(
+            f'<img class="{cls}" alt="곰돌이" style="display:block;width:{width}px;max-width:100%;margin-left:auto;margin-right:auto" src="data:image/png;base64,{src}">',
+            unsafe_allow_html=True,
+        )
+
+
+CSS = """
 <style>
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
-    background:{BG} !important; color:{TEXT} !important;
-    font-family:"Pretendard","Malgun Gothic",sans-serif;
-}}
-[data-testid="stHeader"] {{ background:rgba(251,249,245,.96) !important; }}
-h1,h2,h3,h4,h5,h6 {{ color:{DARK} !important; font-weight:700 !important; }}
-[data-testid="stMarkdownContainer"] p,
-[data-testid="stMarkdownContainer"] li,
-[data-testid="stMarkdownContainer"] span,
-[data-testid="stCaptionContainer"], label, legend {{ color:{TEXT} !important; }}
-[data-testid="stCaptionContainer"] {{ color:#81766D !important; font-size:.94rem !important; }}
-
-[data-testid="stSidebar"], [data-testid="stSidebar"] > div {{ background:#F3EEE8 !important; }}
-[data-testid="stSidebar"] * {{ color:{TEXT} !important; }}
-
-.stTextInput input, .stTextArea textarea, .stNumberInput input,
-[data-baseweb="input"] input, [data-baseweb="textarea"] textarea,
-[data-testid="stDateInput"] input, [data-testid="stTimeInput"] input {{
-    background:#FFFEFC !important; color:#5B514A !important;
-    -webkit-text-fill-color:#5B514A !important;
-    border:1px solid #D9CEC3 !important; border-radius:9px !important; font-size:1rem !important;
-}}
-.stTextInput input::placeholder, .stTextArea textarea::placeholder,
-[data-baseweb="input"] input::placeholder, [data-baseweb="textarea"] textarea::placeholder {{
-    color:#958A80 !important; -webkit-text-fill-color:#958A80 !important; opacity:1 !important;
-}}
-[data-baseweb="select"] > div {{ background:#FFFEFC !important; color:#5B514A !important; border-color:#D9CEC3 !important; }}
-[data-baseweb="popover"], [data-baseweb="menu"], [role="listbox"] {{ background:#FFFEFC !important; color:#5B514A !important; }}
-[role="option"] {{ background:#FFFEFC !important; color:#5B514A !important; }}
-[role="option"]:hover, [role="option"][aria-selected="true"] {{ background:#F3EDE6 !important; color:#5B514A !important; }}
-
-input[type="radio"], input[type="checkbox"] {{ accent-color:#B69A82 !important; }}
-.stButton>button, .stDownloadButton>button, .stFormSubmitButton>button {{
-    border-radius:11px !important; border:1px solid #D9CEC3 !important;
-    background:#F7F2EC !important; color:#756458 !important;
-    font-weight:650 !important; min-height:2.65rem;
-}}
-.stButton>button:hover, .stDownloadButton>button:hover {{
-    background:#EFE6DC !important; border-color:#C9B6A3 !important; color:#6D594A !important;
-}}
-.stButton>button[kind="primary"], .stFormSubmitButton>button[kind="primary"] {{
-    background:#78869A !important;
-    border:1px solid #78869A !important;
-    color:#FFFFFF !important;
-    -webkit-text-fill-color:#FFFFFF !important;
-}}
-div[data-testid="stExpander"] {{ background:#FFFEFC !important; border:1px solid #E5DCD2 !important; border-radius:13px; }}
-div[data-testid="stExpander"] summary, div[data-testid="stExpander"] summary span {{ color:{DARK} !important; font-weight:650 !important; }}
-.ontime-card {{ background:#FFFEFC !important; color:{TEXT} !important; border:1px solid {BORDER} !important; border-radius:16px; padding:16px 18px; margin:7px 0; font-size:1rem; line-height:1.7; }}
-.ontime-card b {{ color:{DARK} !important; font-size:1.08rem; }}
-.ontime-muted {{ color:#81766D !important; font-size:.92rem; }}
-.ontime-pill {{ display:inline-block; background:#F3EAE0 !important; color:#806B5C !important; border-radius:20px; padding:3px 10px; font-size:.84rem; font-weight:650; }}
-.countdown-banner {{ border-radius:16px; padding:16px 20px; margin:8px 0 12px 0; border:1px solid #E5DCD2; }}
-.countdown-normal {{ background:#F3EAE0 !important; }}
-.countdown-warn {{ background:#FCE9D6 !important; border-color:#E7B786 !important; }}
-.countdown-urgent {{ background:#FBE0DD !important; border-color:#DC8D84 !important; }}
-div[data-testid="stMetric"] {{ background:#FFFEFC !important; border:1px solid {BORDER} !important; padding:12px; border-radius:14px; }}
-[data-testid="stAlert"] {{ background:#F6F1EA !important; border:1px solid #E7DDD2 !important; }}
-hr {{ border-color:#EAE2D9 !important; }}
+@import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap');
+.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],[data-testid="stHeader"]{background:#FBF9F5;color:#5A3A28}
+.stApp p,.stApp label,.stApp input,.stApp textarea{font-family:"Gowun Dodum","Malgun Gothic",sans-serif}
+.block-container{max-width:760px;padding-top:3rem}
+h1,h2,h3,h4{font-family:"Jua","Malgun Gothic",sans-serif!important;color:#5A3320!important;font-weight:400!important}
+[data-testid="stMarkdownContainer"] p,[data-testid="stCaptionContainer"],label{color:#5A3A28!important}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div{background:#FFF1DC}
+[data-testid="stSidebar"] *{color:#5A3320}
+input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"],[data-baseweb="textarea"]{background:#FFFDF9!important;color:#5A3A28!important;-webkit-text-fill-color:#5A3A28}
+[data-baseweb="popover"] ul,[role="option"]{background:#FFFDF9!important;color:#5A3A28!important}
+.stButton>button,.stFormSubmitButton>button{background:#FFFDF9;border:1.5px solid #EBD7BC;border-radius:14px;min-height:2.6rem}
+.stButton>button:hover,.stFormSubmitButton>button:hover{background:#FFEBD0;border-color:#8B5A3C}
+.stButton>button[kind="primary"],.stFormSubmitButton>button[kind="primary"]{background:#8B5A3C;border-color:#8B5A3C}
+.stButton>button[kind="primary"] p,.stFormSubmitButton>button[kind="primary"] p{color:#FFF!important}
+.stButton>button:disabled{opacity:.4}
+.st-key-cal,.st-key-today,div[data-testid="stExpander"],div[data-testid="stMetric"]{background:#FFFDF9;border:1.5px solid #EBD7BC;border-radius:20px}
+.st-key-cal{padding:14px 10px;text-align:center}
+.st-key-today{border:2px solid #8B5A3C;background:#FFF3E0;padding:40px 14px 14px}
+div[data-testid="stMetric"]{padding:12px}
+.st-key-monthbar [data-testid="stHorizontalBlock"],.st-key-cal [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;gap:4px}
+.st-key-monthbar [data-testid="stColumn"],.st-key-cal [data-testid="stColumn"]{min-width:0}
+.st-key-cal .stButton>button{padding:2px}
+.sitting{position:relative;z-index:2;margin-bottom:-34px;pointer-events:none}
+.ontime-card{background:#FFFDF9;border:1.5px solid #EBD7BC;border-left:7px solid #F7C66B;border-radius:18px;padding:14px 18px;margin:8px 0;line-height:1.7}
+.ontime-card b{color:#5A3320;font-size:1.1rem}
+.ontime-muted{color:#8C7160;font-size:.92rem}
+.ontime-pill{display:inline-block;background:#FFEBD0;color:#7A4A2E;border-radius:20px;padding:2px 10px;font-size:.84rem}
+.countdown-banner{border-radius:22px;padding:16px 20px;margin:8px 0 12px;border:2px solid #8B5A3C}
+.countdown-normal{background:#FFEBD0}
+.countdown-warn{background:#FFE0AE}
+.countdown-urgent{background:#FBD5C8;border-color:#C8553D}
 </style>
-""",
-    unsafe_allow_html=True,
-)
+"""
+st.markdown(CSS, unsafe_allow_html=True)
 
 
 def reverse_geocode_coords(lat, lon):
@@ -568,7 +549,6 @@ def calendar_view(schedules, selected_day, month):
         if s.date.startswith(month.strftime("%Y-%m")):
             d = int(s.date[-2:])
             grouped[d] = grouped.get(d, 0) + 1
-    st.markdown("<div class='ontime-card'>", unsafe_allow_html=True)
     cols = st.columns(7)
     for i, wd in enumerate(WEEKDAYS):
         cols[i].markdown(f"**{wd}**")
@@ -602,7 +582,7 @@ def calendar_view(schedules, selected_day, month):
                         st.session_state.pop("form_init_key", None)
                         st.rerun()
     st.markdown(
-        "<div class='ontime-muted' style='text-align:center; margin-top:6px;'>오늘 이후 날짜를 누르면 바로 일정을 등록할 수 있습니다. (지난 날짜는 선택 불가)</div></div>",
+        "<div class='ontime-muted' style='text-align:center; margin-top:6px;'>오늘 이후 날짜를 누르면 바로 일정을 등록할 수 있습니다. (지난 날짜는 선택 불가)</div>",
         unsafe_allow_html=True,
     )
 
@@ -903,9 +883,11 @@ elif st.session_state.page == "홈":
     if weather:
         st.caption(f"{weather['label']} ({weather['temp']}°C) · {weather['tip']}")
 
-    m1, m2, m3 = st.columns([1, 3, 1])
+    m1, m2, m3, m4 = st.container(key="monthbar").columns([1, 3, 1, 2], vertical_alignment="center")
+    with m4:
+        bear("clock_bear", 100)
     with m1:
-        if st.button("◀ 이전 달", use_container_width=True):
+        if st.button("◀", use_container_width=True):
             m = st.session_state.calendar_month
             st.session_state.calendar_month = (m.replace(day=1) - timedelta(days=1)).replace(day=1)
             st.rerun()
@@ -917,14 +899,15 @@ elif st.session_state.page == "홈":
         )
 
     with m3:
-        if st.button("다음 달 ▶", use_container_width=True):
+        if st.button("▶", use_container_width=True):
             m = st.session_state.calendar_month
             st.session_state.calendar_month = (m.replace(day=28) + timedelta(days=4)).replace(day=1)
             st.rerun()
 
-    calendar_view(schedules, st.session_state.selected_day, st.session_state.calendar_month)
+    with st.container(key="cal"):
+        calendar_view(schedules, st.session_state.selected_day, st.session_state.calendar_month)
 
-    st.markdown("**자주 가는 장소 빠른 등록**")
+    st.markdown("#### 자주 가는 곳")
     fav_cols = st.columns(len(FAVORITE_PLACES))
     for i, fav in enumerate(FAVORITE_PLACES):
         if fav_cols[i].button(fav["label"], key=f"fav_{i}", use_container_width=True):
@@ -935,17 +918,18 @@ elif st.session_state.page == "홈":
             st.rerun()
 
     if st.session_state.get("show_inline_editor"):
-        st.markdown("<div class='ontime-card'>", unsafe_allow_html=True)
-        schedule_form_section(weather, is_inline=True)
-        st.markdown("</div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            schedule_form_section(weather, is_inline=True)
 
     selected = st.session_state.selected_day
-    st.subheader(f"{selected.month}월 {selected.day}일 일정")
+    heading = "오늘의 일정" if selected == now_kst().date() else f"{selected.month}월 {selected.day}일 일정"
+    st.subheader(heading)
+    bear("top_bear", 190, "sitting")
     day_schedules = [s for s in schedules if s.date == selected.isoformat()]
     day_schedules.sort(key=lambda x: x.start_time)
-    if not day_schedules:
-        st.info("선택한 날짜에 등록된 일정이 없습니다.")
-    else:
+    with st.container(key="today"):
+        if not day_schedules:
+            st.write("아직 일정이 없어요. 달력에서 날짜를 눌러 추가해 보세요.")
         for s in day_schedules:
             show_schedule_card(s, key_prefix="home", show_punctuality=True)
 
