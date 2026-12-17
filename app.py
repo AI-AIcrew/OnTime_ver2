@@ -679,7 +679,7 @@ def schedule_form_section(weather, is_inline=False):
             placeholder="예: 오후 2시 가톨릭관동대학교 수업. 자동차로 이동, 준비 20분.",
         )
 
-        run_quick = st.button("✨ 한 번에 일정 등록", type="primary", use_container_width=True)
+        run_quick = st.button("한 번에 일정 등록", type="primary", use_container_width=True)
 
         if run_quick:
             raw_ai = ai_text.strip()
@@ -806,7 +806,7 @@ def schedule_form_section(weather, is_inline=False):
                     "여유시간", options=BUFFER_OPTIONS, key="f_buffer", format_func=lambda x: f"{x}분"
                 )
             memo = st.text_area("메모", key="f_memo", height=80, max_chars=MAX_TEXT_LEN)
-            save = st.form_submit_button("💾 저장 (경로·날씨 반영 출발시간 자동 계산)", use_container_width=True)
+            save = st.form_submit_button("저장 (경로·날씨 반영 출발시간 자동 계산)", use_container_width=True)
 
         if save:
             clean_title = title.strip()[:MAX_TEXT_LEN]
