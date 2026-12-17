@@ -197,7 +197,6 @@ def fetch_current_weather(lat=37.7519, lon=128.8761):
         temp = cur.get("temperature_2m")
         code = int(cur.get("weather_code", 0))
 
-        # WMO 날씨 코드 해석
         if code in (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99):
             return {"temp": temp, "label": "🌧️ 비/소나기", "is_bad": True, "tip": "비가 오니 우산을 챙기고 평소보다 20% 일찍 출발해요."}
         if code in (71, 73, 75, 77, 85, 86):
@@ -509,6 +508,7 @@ def show_schedule_card(s, show_actions=True, show_punctuality=False, key_prefix=
         unsafe_allow_html=True,
     )
 
+    # '지금 출발하기' 원클릭 자동 판별 (정시/지각 자동 기록)
     if show_punctuality:
         if s.punctuality in ("on_time", "late"):
             st.caption("이미 출발 기록이 완료된 일정입니다.")
@@ -682,7 +682,6 @@ def schedule_form_section(weather, is_inline=False):
                                     except Exception:
                                         pass
 
-                                # 2번 기능: 비/눈 날씨 시 도보·자전거·킥보드 여유시간 자동 보정
                                 travel, weather_extra = apply_weather_buffer(travel, mob_code, weather)
                                 _, departure_dt, _ = departure_values(day, start, travel, buffer, prep)
                                 add_schedule(
@@ -838,7 +837,6 @@ for key, default in {
 
 auto_detect_current_location()
 
-# 현재 좌표(또는 강릉 기본 좌표)로 실시간 날씨 조회
 coords = st.session_state.get("gps_coords")
 weather = fetch_current_weather(coords[0], coords[1]) if coords else fetch_current_weather()
 
@@ -865,10 +863,8 @@ if st.session_state.page == "일정 등록":
     schedule_form_section(weather, is_inline=False)
 elif st.session_state.page == "홈":
     st.title("⏰ OnTime")
-    # 1번 기능: 실시간 카운트다운 배너
     show_countdown_banner(schedules)
 
-    # 2번 기능: 날씨 팁 표시
     if weather:
         st.caption(f"{weather['label']} ({weather['temp']}°C) · {weather['tip']}")
 
@@ -893,7 +889,6 @@ elif st.session_state.page == "홈":
 
     calendar_view(schedules, st.session_state.selected_day, st.session_state.calendar_month)
 
-    # 3번 기능: 자주 가는 장소 원터치 등록 버튼
     st.markdown("**자주 가는 장소 빠른 등록**")
     fav_cols = st.columns(len(FAVORITE_PLACES))
     for i, fav in enumerate(FAVORITE_PLACES):
@@ -917,7 +912,7 @@ elif st.session_state.page == "홈":
         st.info("선택한 날짜에 등록된 일정이 없습니다.")
     else:
         for s in day_schedules:
-            show_schedule_card(s, key_prefix="home")
+            show_schedule_card(s, key_prefix="home", show_punctuality=True)
 
 elif st.session_state.page == "전체 일정":
     st.title("전체 일정")
@@ -945,7 +940,6 @@ elif st.session_state.page == "지난 일정":
     items = [s for s in schedules if schedule_dt(s) < now]
     items.sort(key=schedule_dt, reverse=True)
 
-    # 4번 기능: 정시 출발 / 지각 통계
     recorded = [s for s in items if s.punctuality in ("on_time", "late")]
     on_time_cnt = sum(1 for s in recorded if s.punctuality == "on_time")
     late_cnt = sum(1 for s in recorded if s.punctuality == "late")
