@@ -13,7 +13,60 @@ from google import genai
 from google.genai import types
 from streamlit_js_eval import get_geolocation
 
-from models.schedule import Schedule
+from dataclasses import dataclass, asdict
+import uuid
+
+DATA_FILE = Path(__file__).resolve().parent / "schedules.json"
+
+@dataclass
+class Schedule:
+    id: str
+    title: str
+    location: str
+    departure_location: str
+    date: str
+    start_time: str
+    departure_time: str
+    travel_minutes: int
+    buffer_minutes: int
+    preparation_minutes: int
+    mobility_mode: str
+    memo: str = ""
+
+    @classmethod
+    def create(cls, **kwargs):
+        return cls(id=str(uuid.uuid4())[:8], **kwargs)
+
+def load_schedules():
+    if not DATA_FILE.exists():
+        return []
+    raw = json.loads(DATA_FILE.read_text(encoding="utf-8") or "[]")
+    return [Schedule(**item) for item in raw]
+
+def _save_all(items):
+    DATA_FILE.write_text(
+        json.dumps([asdict(x) for x in items], ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+def add_schedule(schedule):
+    items = load_schedules()
+    items.append(schedule)
+    _save_all(items)
+
+def update_schedule(schedule_id, **fields):
+    items = load_schedules()
+    for i, item in enumerate(items):
+        if item.id == schedule_id:
+            data = asdict(item)
+            data.update(fields)
+            items[i] = Schedule(**data)
+            break
+    _save_all(items)
+
+def delete_schedule(schedule_id):
+    items = [x for x in load_schedules() if x.id != schedule_id]
+    _save_all(items)from models.schedule import Schedule
 from services.schedule_service import load_schedules, add_schedule, update_schedule, delete_schedule
 
 st.set_page_config(page_title="OnTime", page_icon="⏰", layout="wide", initial_sidebar_state="expanded")
