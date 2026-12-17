@@ -268,7 +268,7 @@ div[data-testid="stMetric"]{padding:18px 20px!important}
 .st-key-cal [data-testid="stMarkdownContainer"],.st-key-cal [data-testid="stMarkdownContainer"] p{width:100%;text-align:center;font-size:1.1rem!important}
 .st-key-ontime_auto_gps{height:0;overflow:hidden;margin-bottom:-1rem}
 .st-key-monthbar button p{white-space:nowrap;font-size:1rem!important}
-:root{--sit:clamp(130px,32vw,190px)}
+:root{--sit:clamp(95px,24vw,140px)}
 .sitting{position:relative;z-index:2;margin-bottom:calc(var(--sit) * -0.18);pointer-events:none}
 .ontime-card{background:#FFFDF9;border:1.5px solid #EBD7BC;border-left:7px solid #F7C66B;border-radius:20px;padding:20px 24px!important;margin:10px 0;line-height:1.8;width:100%!important;font-size:1.08rem}
 .ontime-card b{color:#5A3320;font-size:1.25rem}
