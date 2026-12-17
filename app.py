@@ -19,7 +19,7 @@ st.set_page_config(
     page_title="OnTime",
     page_icon="⏰",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env", override=False)
 
@@ -227,7 +227,16 @@ BEARS = {
 
 def bear(name, width, cls=""):
     st.markdown(
-        f'<img class="{cls}" alt="곰돌이" style="display:block;width:{width}px;max-width:100%;margin-left:auto;margin-right:auto" src="data:image/png;base64,{BEARS[name]}">',
+        f'<img class="{cls}" alt="곰돌이" style="display:block;width:{width};max-width:100%;margin-left:auto;margin-right:auto" src="data:image/png;base64,{BEARS[name]}">',
+        unsafe_allow_html=True,
+    )
+
+
+def brand(image_width, font_size):
+    st.markdown(
+        f'<div style="display:flex;align-items:center;gap:8px">'
+        f'<img alt="곰돌이" style="width:{image_width}" src="data:image/png;base64,{BEARS["clock_bear"]}">'
+        f'<span style="font-family:Jua,\'Malgun Gothic\',sans-serif;font-size:{font_size};color:#5A3320">OnTime</span></div>',
         unsafe_allow_html=True,
     )
 
@@ -259,9 +268,9 @@ div[data-testid="stMetric"]{padding:12px}
 .st-key-cal{padding-bottom:22px}
 .st-key-cal [data-testid="stMarkdownContainer"],.st-key-cal [data-testid="stMarkdownContainer"] p{width:100%;text-align:center}
 .st-key-ontime_auto_gps{height:0;overflow:hidden;margin-bottom:-1rem}
-.st-key-presets [data-testid="stColumn"]{min-width:calc(50% - 1rem)}
 .st-key-monthbar button p{white-space:nowrap;font-size:.85rem}
-.sitting{position:relative;z-index:2;margin-bottom:-34px;pointer-events:none}
+:root{--sit:clamp(130px,32vw,190px)}
+.sitting{position:relative;z-index:2;margin-bottom:calc(var(--sit) * -0.18);pointer-events:none}
 .ontime-card{background:#FFFDF9;border:1.5px solid #EBD7BC;border-left:7px solid #F7C66B;border-radius:18px;padding:14px 18px;margin:8px 0;line-height:1.7}
 .ontime-card b{color:#5A3320;font-size:1.1rem}
 .ontime-muted{color:#8C7160;font-size:.92rem}
@@ -270,6 +279,16 @@ div[data-testid="stMetric"]{padding:12px}
 .countdown-normal{background:#FFEBD0}
 .countdown-warn{background:#FFE0AE}
 .countdown-urgent{background:#FBD5C8;border-color:#C8553D}
+@media (max-width:640px){
+.block-container{padding:3rem .7rem 2rem}
+.st-key-cal{padding:10px 4px 18px}
+.st-key-cal [data-testid="stHorizontalBlock"]{gap:2px}
+.st-key-cal .stButton>button{min-height:2.2rem;border-radius:9px;font-size:.8rem}
+.st-key-monthbar h3{font-size:1.15rem}
+.st-key-monthbar button{padding:2px 4px}
+.st-key-presets [data-testid="stHorizontalBlock"]{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.st-key-presets [data-testid="stColumn"]{width:auto!important;min-width:0!important}
+}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -864,7 +883,7 @@ coords = st.session_state.get("gps_coords")
 weather = fetch_current_weather(coords[0], coords[1]) if coords else fetch_current_weather()
 
 with st.sidebar:
-    st.markdown("# ⏰ OnTime")
+    brand("56px", "1.9rem")
     st.caption("늦지 않도록, 여유롭게")
 
     st.radio(
@@ -885,13 +904,12 @@ schedules = load_all()
 if st.session_state.page == "일정 등록":
     schedule_form_section(weather, is_inline=False)
 elif st.session_state.page == "홈":
-    st.title("⏰ OnTime")
+    brand("clamp(56px,12vw,96px)", "clamp(2rem,6vw,2.9rem)")
     show_countdown_banner(schedules)
 
     if weather:
         st.caption(f"{weather['label']} ({weather['temp']}°C) · {weather['tip']}")
 
-    bear("clock_bear", 130)
     m1, m2, m3 = st.container(key="monthbar").columns([1, 2, 1], vertical_alignment="center")
     with m1:
         if st.button("◀ 이전 달", use_container_width=True):
@@ -915,7 +933,7 @@ elif st.session_state.page == "홈":
         calendar_view(schedules, st.session_state.selected_day, st.session_state.calendar_month)
 
     st.markdown("**자주 가는 장소 빠른 등록**")
-    fav_cols = st.columns(len(FAVORITE_PLACES))
+    fav_cols = st.container(key="presets").columns(len(FAVORITE_PLACES))
     for i, fav in enumerate(FAVORITE_PLACES):
         if fav_cols[i].button(fav["label"], key=f"fav_{i}", use_container_width=True):
             st.session_state.preset_data = fav
@@ -931,7 +949,7 @@ elif st.session_state.page == "홈":
     selected = st.session_state.selected_day
     heading = f"{selected.month}월 {selected.day}일 일정"
     st.subheader(heading)
-    bear("top_bear", 190, "sitting")
+    bear("top_bear", "var(--sit)", "sitting")
     day_schedules = [s for s in schedules if s.date == selected.isoformat()]
     day_schedules.sort(key=lambda x: x.start_time)
     with st.container(key="today"):
