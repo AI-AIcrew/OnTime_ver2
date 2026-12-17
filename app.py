@@ -246,46 +246,45 @@ CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap');
 .stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],[data-testid="stHeader"]{background:#FBF9F5;color:#5A3A28}
 .stApp p,.stApp label,.stApp input,.stApp textarea{font-family:"Gowun Dodum","Malgun Gothic",sans-serif}
-.block-container{max-width:760px;padding-top:3rem}
+.block-container{max-width:100%!important;padding:2rem 2.2rem 3rem!important}
 h1,h2,h3,h4{font-family:"Jua","Malgun Gothic",sans-serif!important;color:#5A3320!important;font-weight:400!important}
 [data-testid="stMarkdownContainer"] p,[data-testid="stCaptionContainer"],label{color:#5A3A28!important}
 [data-testid="stSidebar"],[data-testid="stSidebar"]>div{background:#FFF1DC}
 [data-testid="stSidebar"] *{color:#5A3320}
-input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"],[data-baseweb="textarea"]{background:#FFFDF9!important;color:#5A3A28!important;-webkit-text-fill-color:#5A3A28}
-[data-baseweb="popover"] ul,[role="option"]{background:#FFFDF9!important;color:#5A3A28!important}
-.stButton>button,.stFormSubmitButton>button{background:#FFFDF9;border:1.5px solid #EBD7BC;border-radius:14px;min-height:2.6rem}
+input,textarea,[data-baseweb="select"]>div,[data-baseweb="input"],[data-baseweb="textarea"]{background:#FFFDF9!important;color:#5A3A28!important;-webkit-text-fill-color:#5A3A28;min-height:3.2rem!important;font-size:1.1rem!important}
+[data-baseweb="popover"] ul,[role="option"]{background:#FFFDF9!important;color:#5A3A28!important;font-size:1.05rem!important}
+.stButton>button,.stFormSubmitButton>button{background:#FFFDF9;border:1.5px solid #EBD7BC;border-radius:16px;min-height:3.4rem!important;font-size:1.1rem!important;padding:0.65rem 1rem!important}
 .stButton>button:hover,.stFormSubmitButton>button:hover{background:#FFEBD0;border-color:#8B5A3C}
 .stButton>button[kind="primary"],.stFormSubmitButton>button[kind="primary"]{background:#8B5A3C;border-color:#8B5A3C}
 .stButton>button[kind="primary"] p,.stFormSubmitButton>button[kind="primary"] p{color:#FFF!important}
 .stButton>button:disabled{opacity:.4}
-.st-key-cal,.st-key-today,div[data-testid="stExpander"],div[data-testid="stMetric"]{background:#FFFDF9;border:1.5px solid #EBD7BC;border-radius:20px}
-.st-key-cal{padding:14px 10px;text-align:center}
-.st-key-today{border:2px solid #8B5A3C;background:#FFF3E0;padding:40px 14px 14px}
-div[data-testid="stMetric"]{padding:12px}
-.st-key-monthbar [data-testid="stHorizontalBlock"],.st-key-cal [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;gap:4px}
+.st-key-cal,.st-key-today,div[data-testid="stExpander"],div[data-testid="stMetric"]{background:#FFFDF9;border:1.5px solid #EBD7BC;border-radius:20px;width:100%!important}
+.st-key-cal{padding:20px 18px 28px!important;text-align:center}
+.st-key-today{border:2px solid #8B5A3C;background:#FFF3E0;padding:44px 24px 24px!important}
+div[data-testid="stMetric"]{padding:18px 20px!important}
+.st-key-monthbar [data-testid="stHorizontalBlock"],.st-key-cal [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;gap:8px}
 .st-key-monthbar [data-testid="stColumn"],.st-key-cal [data-testid="stColumn"]{min-width:0}
-.st-key-cal .stButton>button{padding:2px}
-.st-key-cal{padding-bottom:22px}
-.st-key-cal [data-testid="stMarkdownContainer"],.st-key-cal [data-testid="stMarkdownContainer"] p{width:100%;text-align:center}
+.st-key-cal .stButton>button{min-height:3.8rem!important;font-size:1.15rem!important;border-radius:14px;padding:6px!important}
+.st-key-cal [data-testid="stMarkdownContainer"],.st-key-cal [data-testid="stMarkdownContainer"] p{width:100%;text-align:center;font-size:1.1rem!important}
 .st-key-ontime_auto_gps{height:0;overflow:hidden;margin-bottom:-1rem}
-.st-key-monthbar button p{white-space:nowrap;font-size:.85rem}
+.st-key-monthbar button p{white-space:nowrap;font-size:1rem!important}
 :root{--sit:clamp(130px,32vw,190px)}
 .sitting{position:relative;z-index:2;margin-bottom:calc(var(--sit) * -0.18);pointer-events:none}
-.ontime-card{background:#FFFDF9;border:1.5px solid #EBD7BC;border-left:7px solid #F7C66B;border-radius:18px;padding:14px 18px;margin:8px 0;line-height:1.7}
-.ontime-card b{color:#5A3320;font-size:1.1rem}
-.ontime-muted{color:#8C7160;font-size:.92rem}
-.ontime-pill{display:inline-block;background:#FFEBD0;color:#7A4A2E;border-radius:20px;padding:2px 10px;font-size:.84rem}
-.countdown-banner{border-radius:22px;padding:16px 20px;margin:8px 0 12px;border:2px solid #8B5A3C}
+.ontime-card{background:#FFFDF9;border:1.5px solid #EBD7BC;border-left:7px solid #F7C66B;border-radius:20px;padding:20px 24px!important;margin:10px 0;line-height:1.8;width:100%!important;font-size:1.08rem}
+.ontime-card b{color:#5A3320;font-size:1.25rem}
+.ontime-muted{color:#8C7160;font-size:1rem}
+.ontime-pill{display:inline-block;background:#FFEBD0;color:#7A4A2E;border-radius:20px;padding:3px 12px;font-size:.92rem}
+.countdown-banner{border-radius:22px;padding:20px 26px!important;margin:10px 0 16px;border:2px solid #8B5A3C;width:100%!important}
 .countdown-normal{background:#FFEBD0}
 .countdown-warn{background:#FFE0AE}
 .countdown-urgent{background:#FBD5C8;border-color:#C8553D}
 @media (max-width:640px){
-.block-container{padding:3rem .7rem 2rem}
-.st-key-cal{padding:10px 4px 18px}
-.st-key-cal [data-testid="stHorizontalBlock"]{gap:2px}
-.st-key-cal .stButton>button{min-height:2.2rem;border-radius:9px;font-size:.8rem}
-.st-key-monthbar h3{font-size:1.15rem}
-.st-key-monthbar button{padding:2px 4px}
+.block-container{padding:2.5rem .8rem 2rem!important}
+.st-key-cal{padding:12px 6px 20px!important}
+.st-key-cal [data-testid="stHorizontalBlock"]{gap:3px}
+.st-key-cal .stButton>button{min-height:2.6rem!important;border-radius:10px;font-size:.9rem!important}
+.st-key-monthbar h3{font-size:1.2rem}
+.st-key-monthbar button{padding:4px 6px!important}
 .st-key-presets [data-testid="stHorizontalBlock"]{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .st-key-presets [data-testid="stColumn"]{width:auto!important;min-width:0!important}
 }
@@ -444,8 +443,8 @@ def show_countdown_banner(schedules):
 
     st.markdown(
         f"""<div class="countdown-banner {css_cls}">
-        <b style="font-size:1.1rem; color:{DARK};">다음 일정: {nxt.title}</b> · <span class="ontime-pill">{nxt.departure_time} 출발</span><br>
-        <span style="font-size:1.02rem; font-weight:700; color:{TEXT};">{status_txt}</span>
+        <b style="font-size:1.25rem; color:{DARK};">다음 일정: {nxt.title}</b> · <span class="ontime-pill">{nxt.departure_time} 출발</span><br>
+        <span style="font-size:1.12rem; font-weight:700; color:{TEXT};">{status_txt}</span>
         <span class="ontime-muted"> (📍 {nxt.location})</span>
         </div>""",
         unsafe_allow_html=True,
@@ -465,13 +464,13 @@ def analyze_schedule_with_ai(text, default_date_str):
     client = get_gemini_client()
     if client is None:
         raise RuntimeError("일정 분석 서비스가 일시적으로 준비되지 않았습니다.")
-    prompt = f'''너는 일정 정보 추출 도우미다. 기준 날짜는 {default_date_str} 이다.
+    prompt = f"""너는 일정 정보 추출 도우미다. 기준 날짜는 {default_date_str} 이다.
 사용자 문장에서 일정 정보를 추출하라. 날짜 언급이 없으면 기준 날짜({default_date_str})를 사용하라.
 시간 언급이 없으면 "09:00", 이동수단 언급이 없으면 "walk"로 둔다.
 출발지는 문장에 없으면 빈 문자열("")로 둔다.
 이동수단은 walk/bicycle/scooter/car 중 하나.
 반드시 JSON 객체만 반환: {{"title":"일정명","location":"목적지","departure_location":"","date":"YYYY-MM-DD",
-"start_time":"HH:MM","mobility":"walk","travel_minutes":15,"preparation_minutes":20,"buffer_minutes":10,"memo":""}}'''
+"start_time":"HH:MM","mobility":"walk","travel_minutes":15,"preparation_minutes":20,"buffer_minutes":10,"memo":""}}"""
     response = client.models.generate_content(
         model=(os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"),
         contents=text,
@@ -525,7 +524,6 @@ def show_schedule_card(s, show_actions=True, show_punctuality=False, key_prefix=
             planned_dep = schedule_departure_dt(s)
             diff_minutes = (planned_dep - now).total_seconds() / 60
 
-            # 출발 예정 시각 30분 전 이전이면 버튼 비활성화 (전날 등 너무 이른 클릭 방지)
             if diff_minutes > 30:
                 st.button(
                     "🚀 지금 출발하기 (출발 30분 전부터 가능)",
@@ -609,7 +607,7 @@ def calendar_view(schedules, selected_day, month):
                         st.session_state.pop("form_init_key", None)
                         st.rerun()
     st.markdown(
-        "<div class='ontime-muted' style='text-align:center; margin-top:6px;'>오늘 이후 날짜를 누르면 바로 일정을 등록할 수 있습니다. (지난 날짜는 선택 불가)</div>",
+        "<div class='ontime-muted' style='text-align:center; margin-top:8px;'>오늘 이후 날짜를 누르면 바로 일정을 등록할 수 있습니다. (지난 날짜는 선택 불가)</div>",
         unsafe_allow_html=True,
     )
 
@@ -657,7 +655,7 @@ def schedule_form_section(weather, is_inline=False):
         ai_text = st.text_area(
             "도착지와 시간을 편하게 한 문장으로 적어주세요",
             key="quick_ai_text",
-            height=90,
+            height=110,
             max_chars=MAX_TEXT_LEN,
             placeholder="예: 오후 2시 가톨릭관동대학교 수업. 자동차로 이동, 준비 20분.",
         )
@@ -788,7 +786,7 @@ def schedule_form_section(weather, is_inline=False):
                 buffer = st.select_slider(
                     "여유시간", options=BUFFER_OPTIONS, key="f_buffer", format_func=lambda x: f"{x}분"
                 )
-            memo = st.text_area("메모", key="f_memo", height=60, max_chars=MAX_TEXT_LEN)
+            memo = st.text_area("메모", key="f_memo", height=80, max_chars=MAX_TEXT_LEN)
             save = st.form_submit_button("💾 저장 (경로·날씨 반영 출발시간 자동 계산)", use_container_width=True)
 
         if save:
@@ -910,6 +908,25 @@ elif st.session_state.page == "홈":
     if weather:
         st.caption(f"{weather['label']} ({weather['temp']}°C) · {weather['tip']}")
 
+    # 1) 일정 등록을 달력(날짜)보다 위로 이동!
+    st.markdown("**자주 가는 장소 빠른 등록**")
+    fav_cols = st.container(key="presets").columns(len(FAVORITE_PLACES))
+    for i, fav in enumerate(FAVORITE_PLACES):
+        if fav_cols[i].button(fav["label"], key=f"fav_{i}", use_container_width=True):
+            st.session_state.preset_data = fav
+            st.session_state.edit_schedule_id = None
+            st.session_state.show_inline_editor = True
+            st.session_state.pop("form_init_key", None)
+            st.rerun()
+
+    if st.session_state.get("show_inline_editor"):
+        with st.container(border=True):
+            schedule_form_section(weather, is_inline=True)
+    else:
+        with st.container(border=True):
+            schedule_form_section(weather, is_inline=True)
+
+    # 2) 달력(날짜)을 일정 등록 아래로 배치
     m1, m2, m3 = st.container(key="monthbar").columns([1, 2, 1], vertical_alignment="center")
     with m1:
         if st.button("◀ 이전 달", use_container_width=True):
@@ -931,20 +948,6 @@ elif st.session_state.page == "홈":
 
     with st.container(key="cal"):
         calendar_view(schedules, st.session_state.selected_day, st.session_state.calendar_month)
-
-    st.markdown("**자주 가는 장소 빠른 등록**")
-    fav_cols = st.container(key="presets").columns(len(FAVORITE_PLACES))
-    for i, fav in enumerate(FAVORITE_PLACES):
-        if fav_cols[i].button(fav["label"], key=f"fav_{i}", use_container_width=True):
-            st.session_state.preset_data = fav
-            st.session_state.edit_schedule_id = None
-            st.session_state.show_inline_editor = True
-            st.session_state.pop("form_init_key", None)
-            st.rerun()
-
-    if st.session_state.get("show_inline_editor"):
-        with st.container(border=True):
-            schedule_form_section(weather, is_inline=True)
 
     selected = st.session_state.selected_day
     heading = f"{selected.month}월 {selected.day}일 일정"
