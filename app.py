@@ -103,6 +103,7 @@ LABEL_TO_MOBILITY = {v: k for k, v in MOBILITY.items()}
 BUFFER_OPTIONS = [5, 10, 15, 20, 30, 45, 60]
 WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
 MAX_TEXT_LEN = 100
+MIN_LEAD_MINUTES = 10  # 현재 시각 + 10분 이후부터 등록 가능
 KST = ZoneInfo("Asia/Seoul")
 
 # 자주 가는 장소 프리셋
@@ -508,7 +509,6 @@ def show_schedule_card(s, show_actions=True, show_punctuality=False, key_prefix=
         unsafe_allow_html=True,
     )
 
-    # '지금 출발하기' 원클릭 자동 판별 (정시/지각 자동 기록)
     if show_punctuality:
         if s.punctuality in ("on_time", "late"):
             st.caption("이미 출발 기록이 완료된 일정입니다.")
@@ -547,6 +547,7 @@ def show_schedule_card(s, show_actions=True, show_punctuality=False, key_prefix=
 
 
 def calendar_view(schedules, selected_day, month):
+    today = now_kst().date()
     first_weekday, days_in_month = calendar.monthrange(month.year, month.month)
     cells = [None] * first_weekday + list(range(1, days_in_month + 1))
     while len(cells) % 7:
@@ -567,6 +568,8 @@ def calendar_view(schedules, selected_day, month):
                 if day_num is None:
                     st.write(" ")
                 else:
+                    clicked_date = date(month.year, month.month, day_num)
+                    is_past = clicked_date < today
                     marker = f" ·{grouped[day_num]}" if day_num in grouped else ""
                     label = f"{day_num}{marker}"
                     is_selected = (
@@ -579,8 +582,8 @@ def calendar_view(schedules, selected_day, month):
                         key=f"cal_{month.year}_{month.month}_{day_num}",
                         use_container_width=True,
                         type="primary" if is_selected else "secondary",
+                        disabled=is_past,
                     ):
-                        clicked_date = date(month.year, month.month, day_num)
                         st.session_state.selected_day = clicked_date
                         st.session_state.show_inline_editor = True
                         st.session_state.edit_schedule_id = None
@@ -588,12 +591,14 @@ def calendar_view(schedules, selected_day, month):
                         st.session_state.pop("form_init_key", None)
                         st.rerun()
     st.markdown(
-        "<div class='ontime-muted' style='text-align:center; margin-top:6px;'>날짜를 누르면 바로 일정을 등록할 수 있습니다.</div></div>",
+        "<div class='ontime-muted' style='text-align:center; margin-top:6px;'>오늘 이후 날짜를 누르면 바로 일정을 등록할 수 있습니다. (지난 날짜는 선택 불가)</div></div>",
         unsafe_allow_html=True,
     )
 
 
 def schedule_form_section(weather, is_inline=False):
+    now = now_kst()
+    today = now.date()
     existing = None
     edit_id = st.session_state.get("edit_schedule_id")
     if edit_id:
@@ -601,6 +606,10 @@ def schedule_form_section(weather, is_inline=False):
 
     preset = st.session_state.get("preset_data")
     selected_day = st.session_state.selected_day
+    if not existing and selected_day < today:
+        selected_day = today
+        st.session_state.selected_day = today
+
     if is_inline:
         hc1, hc2 = st.columns([5, 1])
         with hc1:
@@ -618,7 +627,7 @@ def schedule_form_section(weather, is_inline=False):
                 st.rerun()
     else:
         st.title("일정 수정" if existing else "일정 등록")
-        st.caption("도착지와 시간만 적으면 현재 위치·날씨를 반영해 출발시간을 자동 계산합니다.")
+        st.caption(f"현재 시각 +{MIN_LEAD_MINUTES}분 이후 일정부터 등록할 수 있습니다.")
 
     detected_dep = st.session_state.get("detected_dep")
     if detected_dep:
@@ -663,49 +672,56 @@ def schedule_form_section(weather, is_inline=False):
                             else:
                                 day = parse_date(d.get("date"), selected_day)
                                 start = parse_time(d.get("start_time"), time(9, 0))
-                                mob_code = normalize_mobility(d.get("mobility"))
-                                travel = int(d.get("travel_minutes") or 15)
-                                prep = int(d.get("preparation_minutes") or 20)
-                                buffer = int(d.get("buffer_minutes") or 10)
-                                if buffer not in BUFFER_OPTIONS:
-                                    buffer = 10
-
-                                if clean_dep and clean_loc and clean_loc != "미지정":
-                                    try:
-                                        r_info = estimate_route_minutes(
-                                            clean_dep,
-                                            clean_loc,
-                                            mob_code,
-                                            dep_coords_override=st.session_state.get("gps_coords"),
-                                        )
-                                        travel = r_info["minutes"]
-                                    except Exception:
-                                        pass
-
-                                travel, weather_extra = apply_weather_buffer(travel, mob_code, weather)
-                                _, departure_dt, _ = departure_values(day, start, travel, buffer, prep)
-                                add_schedule(
-                                    Schedule.create(
-                                        title=clean_title,
-                                        location=clean_loc,
-                                        departure_location=clean_dep,
-                                        date=day.isoformat(),
-                                        start_time=start.strftime("%H:%M"),
-                                        departure_time=departure_dt.strftime("%H:%M"),
-                                        travel_minutes=max(1, min(600, travel)),
-                                        buffer_minutes=buffer,
-                                        preparation_minutes=max(0, min(1440, prep)),
-                                        mobility_mode=mob_code,
-                                        memo=str(d.get("memo") or "")[:MAX_TEXT_LEN],
+                                target_dt = datetime.combine(day, start).replace(tzinfo=KST)
+                                min_allowed_dt = now_kst() + timedelta(minutes=MIN_LEAD_MINUTES)
+                                if target_dt < min_allowed_dt:
+                                    st.error(
+                                        f"⚠️ 현재 시각보다 최소 {MIN_LEAD_MINUTES}분 이후({min_allowed_dt.strftime('%m/%d %H:%M')} 이후) 일정만 등록할 수 있습니다."
                                     )
-                                )
-                                st.session_state.selected_day = day
-                                st.session_state.show_inline_editor = False
-                                st.session_state.pop("quick_ai_text", None)
-                                st.session_state.page = "홈"
-                                extra_msg = f" (날씨 보정 +{weather_extra}분 반영)" if weather_extra else ""
-                                st.success(f"✅ '{clean_title}' 등록 완료! 출발 시각: {departure_dt.strftime('%H:%M')}{extra_msg}")
-                                st.rerun()
+                                else:
+                                    mob_code = normalize_mobility(d.get("mobility"))
+                                    travel = int(d.get("travel_minutes") or 15)
+                                    prep = int(d.get("preparation_minutes") or 20)
+                                    buffer = int(d.get("buffer_minutes") or 10)
+                                    if buffer not in BUFFER_OPTIONS:
+                                        buffer = 10
+
+                                    if clean_dep and clean_loc and clean_loc != "미지정":
+                                        try:
+                                            r_info = estimate_route_minutes(
+                                                clean_dep,
+                                                clean_loc,
+                                                mob_code,
+                                                dep_coords_override=st.session_state.get("gps_coords"),
+                                            )
+                                            travel = r_info["minutes"]
+                                        except Exception:
+                                            pass
+
+                                    travel, weather_extra = apply_weather_buffer(travel, mob_code, weather)
+                                    _, departure_dt, _ = departure_values(day, start, travel, buffer, prep)
+                                    add_schedule(
+                                        Schedule.create(
+                                            title=clean_title,
+                                            location=clean_loc,
+                                            departure_location=clean_dep,
+                                            date=day.isoformat(),
+                                            start_time=start.strftime("%H:%M"),
+                                            departure_time=departure_dt.strftime("%H:%M"),
+                                            travel_minutes=max(1, min(600, travel)),
+                                            buffer_minutes=buffer,
+                                            preparation_minutes=max(0, min(1440, prep)),
+                                            mobility_mode=mob_code,
+                                            memo=str(d.get("memo") or "")[:MAX_TEXT_LEN],
+                                        )
+                                    )
+                                    st.session_state.selected_day = day
+                                    st.session_state.show_inline_editor = False
+                                    st.session_state.pop("quick_ai_text", None)
+                                    st.session_state.page = "홈"
+                                    extra_msg = f" (날씨 보정 +{weather_extra}분 반영)" if weather_extra else ""
+                                    st.success(f"✅ '{clean_title}' 등록 완료! 출발 시각: {departure_dt.strftime('%H:%M')}{extra_msg}")
+                                    st.rerun()
                     except Exception as exc:
                         st.error(f"일정 등록 중 문제가 발생했습니다: {exc}")
 
@@ -739,7 +755,8 @@ def schedule_form_section(weather, is_inline=False):
             st.text_input("출발지 (비워두면 현재 위치 자동 적용)", key="f_departure", max_chars=MAX_TEXT_LEN)
             c1, c2, c3 = st.columns(3)
             with c1:
-                day = st.date_input("일정 날짜", key="f_day")
+                min_day = None if existing else today
+                day = st.date_input("일정 날짜", key="f_day", min_value=min_day)
             with c2:
                 start = st.time_input("시작 시간", key="f_start", step=300)
             with c3:
@@ -763,8 +780,15 @@ def schedule_form_section(weather, is_inline=False):
                 st.session_state.f_departure.strip() or st.session_state.get("detected_dep") or ""
             )[:MAX_TEXT_LEN]
             clean_memo = memo.strip()[:MAX_TEXT_LEN]
+            target_dt = datetime.combine(day, start).replace(tzinfo=KST)
+            min_allowed_dt = now_kst() + timedelta(minutes=MIN_LEAD_MINUTES)
+
             if len(clean_title) < 2 or len(clean_loc) < 2:
                 st.error("⚠️ 일정 이름과 도착지는 2자 이상 필수입니다.")
+            elif not existing and target_dt < min_allowed_dt:
+                st.error(
+                    f"⚠️ 현재 시각보다 최소 {MIN_LEAD_MINUTES}분 이후({min_allowed_dt.strftime('%m/%d %H:%M')} 이후) 일정만 등록할 수 있습니다."
+                )
             else:
                 is_bad, bad_msg = check_unrealistic_input(clean_title, clean_loc, clean_dep)
                 if is_bad:
