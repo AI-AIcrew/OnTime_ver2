@@ -66,8 +66,7 @@ def update_schedule(schedule_id, **fields):
 
 def delete_schedule(schedule_id):
     items = [x for x in load_schedules() if x.id != schedule_id]
-    _save_all(items)from models.schedule import Schedule
-from services.schedule_service import load_schedules, add_schedule, update_schedule, delete_schedule
+    _save_all(items)
 
 st.set_page_config(page_title="OnTime", page_icon="⏰", layout="wide", initial_sidebar_state="expanded")
 load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env", override=False)
