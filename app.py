@@ -513,17 +513,28 @@ def show_schedule_card(s, show_actions=True, show_punctuality=False, key_prefix=
         if s.punctuality in ("on_time", "late"):
             st.caption("이미 출발 기록이 완료된 일정입니다.")
         else:
-            if st.button("🚀 지금 출발하기", key=f"depart_{key_prefix}_{s.id}", type="primary", use_container_width=True):
-                now = now_kst()
-                planned_dep = schedule_departure_dt(s)
-                if now <= planned_dep:
-                    update_schedule(s.id, punctuality="on_time")
-                    st.success(f"✅ 정시 출발로 기록되었습니다! (실제 출발: {now.strftime('%H:%M')} / 예정: {s.departure_time})")
-                else:
-                    late_min = max(1, int((now - planned_dep).total_seconds() // 60))
-                    update_schedule(s.id, punctuality="late")
-                    st.warning(f"😅 예정보다 {late_min}분 늦어 지각으로 기록되었습니다. (실제 출발: {now.strftime('%H:%M')} / 예정: {s.departure_time})")
-                st.rerun()
+            now = now_kst()
+            planned_dep = schedule_departure_dt(s)
+            diff_minutes = (planned_dep - now).total_seconds() / 60
+
+            # 출발 예정 시각 30분 전 이전이면 버튼 비활성화 (전날 등 너무 이른 클릭 방지)
+            if diff_minutes > 30:
+                st.button(
+                    "🚀 지금 출발하기 (출발 30분 전부터 가능)",
+                    key=f"depart_{key_prefix}_{s.id}",
+                    use_container_width=True,
+                    disabled=True,
+                )
+            else:
+                if st.button("🚀 지금 출발하기", key=f"depart_{key_prefix}_{s.id}", type="primary", use_container_width=True):
+                    if now <= planned_dep:
+                        update_schedule(s.id, punctuality="on_time")
+                        st.success(f"✅ 정시 출발로 기록되었습니다! (실제 출발: {now.strftime('%H:%M')} / 예정: {s.departure_time})")
+                    else:
+                        late_min = max(1, int((now - planned_dep).total_seconds() // 60))
+                        update_schedule(s.id, punctuality="late")
+                        st.warning(f"😅 예정보다 {late_min}분 늦어 지각으로 기록되었습니다. (실제 출발: {now.strftime('%H:%M')} / 예정: {s.departure_time})")
+                    st.rerun()
 
     with st.expander(f"상세 내용 · {s.title}", expanded=False):
         st.write(f"**일정 시작:** {s.date} {s.start_time}")
