@@ -248,8 +248,6 @@ CSS = """
 .stApp p,.stApp label,.stApp input,.stApp textarea{font-family:"Gowun Dodum","Malgun Gothic",sans-serif}
 .block-container{max-width:100%!important;padding:4rem 2.2rem 3rem!important}
 h1,h2,h3,h4{font-family:"Jua","Malgun Gothic",sans-serif!important;color:#5A3320!important;font-weight:400!important}
-h1 img{height:48px!important;width:auto!important;vertical-align:middle;margin-right:8px}
-h1,div[data-testid="stHeadingWithActionElements"]{line-height:1.7!important;overflow:visible!important;padding-top:6px!important}
 [data-testid="stMarkdownContainer"] p,[data-testid="stCaptionContainer"],label{color:#5A3A28!important}
 [data-testid="stSidebar"],[data-testid="stSidebar"]>div{background:#FFF1DC}
 [data-testid="stSidebar"] *{color:#5A3320}
