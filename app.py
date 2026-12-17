@@ -24,7 +24,7 @@ st.set_page_config(
 load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env", override=False)
 
 # ============================================================================
-# 데이터 모델 및 로컬 저장소 (models/, services/ 폴더 없이 단일 파일로 동작)
+# 데이터 모델 및 로컬 저장소 (단일 파일 동작)
 # ============================================================================
 DATA_FILE = Path(__file__).resolve().parent / "schedules.json"
 
@@ -158,7 +158,7 @@ def check_unrealistic_input(title="", location="", departure=""):
             verdict = json.loads(res.text or "{}")
             if isinstance(verdict, dict) and verdict.get("realistic") is False:
                 reason = verdict.get("reason") or "현실적으로 이동 가능한 일정이나 장소가 아닙니다."
-                return True, f"AI 현실성 검증 차단: {reason}"
+                return True, f"{reason}"
         except Exception:
             pass
 
@@ -224,7 +224,6 @@ input[type="radio"], input[type="checkbox"] {{ accent-color:#B69A82 !important; 
     color:#FFFFFF !important;
     -webkit-text-fill-color:#FFFFFF !important;
 }}
-div[data-testid="stMetric"] {{ background:#FFFEFC !important; border:1px solid {BORDER} !important; padding:14px; border-radius:15px; }}
 div[data-testid="stExpander"] {{ background:#FFFEFC !important; border:1px solid #E5DCD2 !important; border-radius:13px; }}
 div[data-testid="stExpander"] summary, div[data-testid="stExpander"] summary span {{ color:{DARK} !important; font-weight:650 !important; }}
 .ontime-card {{ background:#FFFEFC !important; color:{TEXT} !important; border:1px solid {BORDER} !important; border-radius:16px; padding:16px 18px; margin:7px 0; font-size:1rem; line-height:1.7; }}
@@ -233,7 +232,6 @@ div[data-testid="stExpander"] summary, div[data-testid="stExpander"] summary spa
 .ontime-pill {{ display:inline-block; background:#F3EAE0 !important; color:#806B5C !important; border-radius:20px; padding:3px 10px; font-size:.84rem; font-weight:650; }}
 [data-testid="stAlert"] {{ background:#F6F1EA !important; border:1px solid #E7DDD2 !important; }}
 [data-testid="stAlert"], [data-testid="stAlert"] p, [data-testid="stAlert"] span {{ color:{TEXT} !important; }}
-.stCode, pre, code {{ color:#5B514A !important; background:#F7F3EE !important; }}
 hr {{ border-color:#EAE2D9 !important; }}
 </style>
 """,
@@ -241,31 +239,9 @@ hr {{ border-color:#EAE2D9 !important; }}
 )
 
 
-def test_gemini_connection():
-    client = get_gemini_client()
-    if client is None:
-        raise RuntimeError(
-            "Gemini API 키를 찾지 못했습니다. .env 또는 Streamlit Secrets에 GEMINI_API_KEY를 설정해 주세요."
-        )
-    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
-    response = client.models.generate_content(
-        model=model_name,
-        contents="연결 확인입니다. '연결 성공'이라고 짧게 답하세요.",
-        config=types.GenerateContentConfig(temperature=0, max_output_tokens=20),
-    )
-    if not (response.text or "").strip():
-        raise RuntimeError("API 응답이 비어 있습니다. 모델 설정을 확인해 주세요.")
-    return model_name
-
-
 def reverse_geocode_coords(lat, lon):
     url = "https://nominatim.openstreetmap.org/reverse"
-    params = {
-        "lat": lat,
-        "lon": lon,
-        "format": "json",
-        "accept-language": "ko",
-    }
+    params = {"lat": lat, "lon": lon, "format": "json", "accept-language": "ko"}
     headers = {"User-Agent": "OnTime-WebApp/1.0"}
     resp = requests.get(url, params=params, headers=headers, timeout=6)
     resp.raise_for_status()
@@ -282,18 +258,13 @@ def reverse_geocode_coords(lat, lon):
 
 def geocode_place(place_name):
     url = "https://nominatim.openstreetmap.org/search"
-    params = {
-        "q": place_name,
-        "format": "json",
-        "limit": 1,
-        "countrycodes": "kr",
-    }
+    params = {"q": place_name, "format": "json", "limit": 1, "countrycodes": "kr"}
     headers = {"User-Agent": "OnTime-WebApp/1.0"}
     resp = requests.get(url, params=params, headers=headers, timeout=6)
     resp.raise_for_status()
     results = resp.json()
     if not results:
-        raise ValueError(f"'{place_name}'의 위치 좌표를 찾을 수 없습니다. (예: 강릉역, 가톨릭관동대학교)")
+        raise ValueError(f"'{place_name}'의 위치 좌표를 찾을 수 없습니다.")
     return round(float(results[0]["lat"]), 5), round(float(results[0]["lon"]), 5)
 
 
@@ -339,8 +310,7 @@ def estimate_route_minutes(departure_name, destination_name, mobility_code, dep_
 def show_live_clock():
     now = now_kst()
     st.markdown(
-        f"**{now.strftime('%Y년 %m월 %d일')} · {WEEKDAYS[now.weekday()]}요일** `{now.strftime('%H:%M:%S')}`",
-        help="한국 표준시(KST), 1초마다 갱신됩니다.",
+        f"**{now.strftime('%Y년 %m월 %d일')} · {WEEKDAYS[now.weekday()]}요일** `{now.strftime('%H:%M:%S')}`"
     )
 
 
@@ -365,30 +335,23 @@ def parse_time(value, fallback):
 
 def normalize_mobility(value):
     aliases = {
-        "walking": "walk",
-        "on foot": "walk",
-        "bike": "bicycle",
-        "cycling": "bicycle",
-        "kickboard": "scooter",
-        "electric scooter": "scooter",
-        "자동차": "car",
-        "차": "car",
-        "도보": "walk",
-        "자전거": "bicycle",
-        "킥보드": "scooter",
+        "walking": "walk", "on foot": "walk", "bike": "bicycle", "cycling": "bicycle",
+        "kickboard": "scooter", "electric scooter": "scooter", "자동차": "car", "차": "car",
+        "도보": "walk", "자전거": "bicycle", "킥보드": "scooter",
     }
     return value if value in MOBILITY else aliases.get(str(value).lower(), LABEL_TO_MOBILITY.get(value, "walk"))
 
 
-def analyze_schedule_with_ai(text):
+def analyze_schedule_with_ai(text, default_date_str):
     client = get_gemini_client()
     if client is None:
-        raise RuntimeError("Gemini API 키가 없습니다. .env 또는 Streamlit Secrets의 GEMINI_API_KEY를 확인해 주세요.")
-    prompt = '''너는 일정 정보 추출 도우미다. 입력에 실제로 있는 정보만 추출하고 모르면 null로 둔다.
-날짜는 YYYY-MM-DD, 시간은 HH:MM. 이동수단은 walk/bicycle/scooter/car 중 하나.
-JSON 객체만 반환: {"title":null,"location":null,"departure_location":null,"date":null,
-"start_time":null,"mobility":null,"travel_minutes":null,"preparation_minutes":null,
-"buffer_minutes":null,"memo":""}. 현재 날짜/시간 등 입력에 없는 정보를 추측하지 마라.'''
+        raise RuntimeError("일정 분석 서비스가 일시적으로 준비되지 않았습니다.")
+    prompt = f'''너는 일정 정보 추출 도우미다. 기준 날짜는 {default_date_str} 이다.
+사용자 문장에서 일정 정보를 추출하라. 날짜 언급이 없으면 기준 날짜({default_date_str})를 사용하라.
+시간 언급이 없으면 "09:00", 이동수단 언급이 없으면 "walk"로 둔다.
+이동수단은 walk/bicycle/scooter/car 중 하나.
+반드시 JSON 객체만 반환: {{"title":"일정명","location":"목적지","departure_location":"출발지(없으면 빈 문자열)","date":"YYYY-MM-DD",
+"start_time":"HH:MM","mobility":"walk","travel_minutes":15,"preparation_minutes":20,"buffer_minutes":10,"memo":""}}'''
     response = client.models.generate_content(
         model=(os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"),
         contents=text,
@@ -400,7 +363,7 @@ JSON 객체만 반환: {"title":null,"location":null,"departure_location":null,"
     )
     result = json.loads(response.text or "{}")
     if not isinstance(result, dict):
-        raise ValueError("AI 응답 형식이 올바르지 않습니다.")
+        raise ValueError("응답 형식이 올바르지 않습니다.")
     return result
 
 
@@ -414,8 +377,7 @@ def departure_values(day, start, travel, buffer, preparation):
 def load_all():
     try:
         return sorted(load_schedules(), key=lambda x: (x.date, x.start_time))
-    except Exception as exc:
-        st.error(f"일정 파일을 읽지 못했습니다: {exc}")
+    except Exception:
         return []
 
 
@@ -441,7 +403,6 @@ def show_schedule_card(s, show_actions=True, key_prefix="card"):
         st.write(f"**출발지:** {s.departure_location or '미입력'}")
         st.write(f"**이동수단:** {MOBILITY.get(s.mobility_mode, s.mobility_mode)}")
         st.write(f"**메모:** {s.memo or '없음'}")
-        st.write("**알림 계획:** 출발 10분 전 · 5분 전 · 출발 시각 (웹 버전은 실제 푸시 발송 미지원)")
         if show_actions:
             c1, c2 = st.columns(2)
             if c1.button("✏️ 수정", key=f"edit_{key_prefix}_{s.id}", use_container_width=True):
@@ -494,12 +455,10 @@ def calendar_view(schedules, selected_day, month):
                         st.session_state.selected_day = clicked_date
                         st.session_state.show_inline_editor = True
                         st.session_state.edit_schedule_id = None
-                        st.session_state.f_day = clicked_date
                         st.session_state.pop("form_init_key", None)
-                        st.session_state.pop("ai_extracted", None)
                         st.rerun()
     st.markdown(
-        "<div class='ontime-muted' style='text-align:center; margin-top:6px;'>날짜를 누르면 아래에 바로 일정 입력칸이 열립니다.</div></div>",
+        "<div class='ontime-muted' style='text-align:center; margin-top:6px;'>날짜를 누르면 바로 한 줄로 일정을 등록할 수 있습니다.</div></div>",
         unsafe_allow_html=True,
     )
 
@@ -527,227 +486,200 @@ def schedule_form_section(is_inline=False):
                 st.rerun()
     else:
         st.title("일정 수정" if existing else "일정 등록")
-        st.caption("자연어 AI 추출, GPS 현재 위치 감지, 좌표 기반 경로 계산으로 출발시간을 정확하게 역산합니다.")
+        st.caption("한 문장만 적으면 시간 계산부터 저장까지 알아서 끝납니다.")
 
-    # 1. 자연어 AI 입력 영역
-    with st.expander("🤖 자연어로 일정 입력", expanded=False):
+    # GPS 자동 감지 처리 (백그라운드)
+    if st.session_state.get("request_gps"):
+        loc_data = get_geolocation(component_key="ontime_gps_sensor")
+        if loc_data:
+            if "coords" in loc_data:
+                lat, lon = loc_data["coords"]["latitude"], loc_data["coords"]["longitude"]
+                try:
+                    addr = reverse_geocode_coords(lat, lon)
+                except Exception:
+                    addr = f"현재 위치 ({round(lat, 4)}, {round(lon, 4)})"
+                st.session_state.detected_dep = addr
+                st.session_state.gps_coords = (lat, lon)
+                st.session_state.request_gps = False
+                st.rerun()
+            elif "error" in loc_data:
+                st.session_state.request_gps = False
+                st.warning("브라우저 위치 권한을 허용하면 현재 위치가 자동으로 들어갑니다.")
+
+    # 1. 메인: 자연어 한 줄 입력 + 즉시 자동 저장
+    if not existing:
+        if st.session_state.get("detected_dep"):
+            st.caption(f"📡 감지된 현재 위치: **{st.session_state.detected_dep}**")
+
         ai_text = st.text_area(
-            "일정 내용을 문장으로 입력",
-            key="ai_text",
+            "일정을 편하게 한 문장으로 적어주세요",
+            key="quick_ai_text",
             height=90,
             max_chars=MAX_TEXT_LEN,
-            placeholder="예: 내일 오후 2시에 가톨릭관동대학교에서 수업. 자동차로 갈 거고 준비 20분.",
+            placeholder="예: 오후 2시에 가톨릭관동대학교에서 수업. 자동차로 갈 거고 준비 20분.",
         )
-        if st.button("AI로 정보 추출", use_container_width=True):
+
+        bc1, bc2 = st.columns([3, 1])
+        with bc1:
+            run_quick = st.button("✨ 한 번에 일정 등록", type="primary", use_container_width=True)
+        with bc2:
+            if st.button("📡 내 위치 감지", use_container_width=True):
+                st.session_state.request_gps = True
+                st.rerun()
+
+        if run_quick:
             raw_ai = ai_text.strip()
             if not raw_ai:
-                st.warning("먼저 일정 내용을 입력해 주세요.")
+                st.warning("일정 내용을 입력해 주세요.")
             else:
                 is_bad, bad_msg = check_unrealistic_input(title=raw_ai)
                 if is_bad:
                     st.error(f"⚠️ {bad_msg}")
                 else:
                     try:
-                        with st.spinner("AI가 일정 정보를 추출하고 있습니다..."):
-                            d = analyze_schedule_with_ai(raw_ai)
-                        is_bad_ext, bad_ext_msg = check_unrealistic_input(
-                            title=str(d.get("title") or ""),
-                            location=str(d.get("location") or ""),
-                            departure=str(d.get("departure_location") or ""),
-                        )
-                        if is_bad_ext:
-                            st.error(f"⚠️ {bad_ext_msg}")
-                        else:
-                            st.session_state.ai_extracted = d
-                            st.session_state.pop("form_init_key", None)
-                            st.session_state.pop("route_info", None)
-                            st.session_state.pop("gps_coords", None)
-                            st.success("추출 완료! 아래 입력 항목을 확인해 주세요.")
-                            st.rerun()
+                        with st.spinner("일정 분석 및 출발시간을 계산하고 있습니다..."):
+                            d = analyze_schedule_with_ai(raw_ai, selected_day.isoformat())
+                            clean_title = str(d.get("title") or raw_ai)[:MAX_TEXT_LEN].strip()
+                            clean_loc = str(d.get("location") or "미지정")[:MAX_TEXT_LEN].strip()
+                            clean_dep = str(
+                                d.get("departure_location") or st.session_state.get("detected_dep") or ""
+                            )[:MAX_TEXT_LEN].strip()
+
+                            is_bad_ext, bad_ext_msg = check_unrealistic_input(
+                                title=clean_title, location=clean_loc, departure=clean_dep
+                            )
+                            if is_bad_ext:
+                                st.error(f"⚠️ {bad_ext_msg}")
+                            else:
+                                day = parse_date(d.get("date"), selected_day)
+                                start = parse_time(d.get("start_time"), time(9, 0))
+                                mob_code = normalize_mobility(d.get("mobility"))
+                                travel = int(d.get("travel_minutes") or 15)
+                                prep = int(d.get("preparation_minutes") or 20)
+                                buffer = int(d.get("buffer_minutes") or 10)
+                                if buffer not in BUFFER_OPTIONS:
+                                    buffer = 10
+
+                                # 출발지와 목적지가 모두 있으면 실제 경로 이동시간 자동 반영
+                                if clean_dep and clean_loc and clean_loc != "미지정":
+                                    try:
+                                        r_info = estimate_route_minutes(
+                                            clean_dep,
+                                            clean_loc,
+                                            mob_code,
+                                            dep_coords_override=st.session_state.get("gps_coords"),
+                                        )
+                                        travel = r_info["minutes"]
+                                    except Exception:
+                                        pass
+
+                                _, departure_dt, _ = departure_values(day, start, travel, buffer, prep)
+                                add_schedule(
+                                    Schedule.create(
+                                        title=clean_title,
+                                        location=clean_loc,
+                                        departure_location=clean_dep,
+                                        date=day.isoformat(),
+                                        start_time=start.strftime("%H:%M"),
+                                        departure_time=departure_dt.strftime("%H:%M"),
+                                        travel_minutes=max(1, min(600, travel)),
+                                        buffer_minutes=buffer,
+                                        preparation_minutes=max(0, min(1440, prep)),
+                                        mobility_mode=mob_code,
+                                        memo=str(d.get("memo") or "")[:MAX_TEXT_LEN],
+                                    )
+                                )
+                                st.session_state.selected_day = day
+                                st.session_state.show_inline_editor = False
+                                st.session_state.pop("detected_dep", None)
+                                st.session_state.pop("gps_coords", None)
+                                st.session_state.pop("quick_ai_text", None)
+                                st.session_state.page = "홈"
+                                st.success(f"✅ '{clean_title}' 등록 완료! 출발 시각: {departure_dt.strftime('%H:%M')}")
+                                st.rerun()
                     except Exception as exc:
-                        st.error(f"AI 분석 실패: {exc}")
+                        st.error(f"일정 등록 중 문제가 발생했습니다: {exc}")
 
-    # 폼 초기값 세션 동기화
-    extracted = st.session_state.get("ai_extracted", {}) or {}
-    current_init_key = (
-        f"edit_{edit_id}"
-        if existing
-        else f"day_{selected_day.isoformat()}_ai_{hash(json.dumps(extracted, sort_keys=True, default=str))}"
-    )
-    if st.session_state.get("form_init_key") != current_init_key:
+    # 2. 선택사항: 상세 정보 직접 수정(기존 일정 수정 시에는 기본 펼침)
+    with st.expander("상세 정보 직접 입력·수정하기", expanded=bool(existing)):
+        current_init_key = f"edit_{edit_id}" if existing else f"day_{selected_day.isoformat()}"
+        if st.session_state.get("form_init_key") != current_init_key:
+            st.session_state.f_title = existing.title if existing else ""
+            st.session_state.f_location = existing.location if existing else ""
+            st.session_state.f_departure = existing.departure_location if existing else (st.session_state.get("detected_dep") or "")
+            st.session_state.f_day = parse_date(existing.date, selected_day) if existing else selected_day
+            st.session_state.f_start = parse_time(existing.start_time, time(9, 0)) if existing else time(9, 0)
+            st.session_state.f_mobility = MOBILITY.get(existing.mobility_mode, "도보") if existing else "도보"
+            st.session_state.f_travel = existing.travel_minutes if existing else 15
+            st.session_state.f_prep = existing.preparation_minutes if existing else 20
+            st.session_state.f_buffer = existing.buffer_minutes if (existing and existing.buffer_minutes in BUFFER_OPTIONS) else 10
+            st.session_state.f_memo = existing.memo if existing else ""
+            st.session_state.form_init_key = current_init_key
 
-        def val(k, default):
-            if existing:
-                return getattr(existing, k)
-            return extracted.get(k, default) if extracted.get(k) is not None else default
-
-        st.session_state.f_title = str(val("title", ""))[:MAX_TEXT_LEN]
-        st.session_state.f_location = str(val("location", ""))[:MAX_TEXT_LEN]
-        st.session_state.f_departure = str(val("departure_location", ""))[:MAX_TEXT_LEN]
-        st.session_state.f_day = parse_date(val("date", selected_day.isoformat()), selected_day)
-        st.session_state.f_start = parse_time(val("start_time", "09:00"), time(9, 0))
-        mob = existing.mobility_mode if existing else normalize_mobility(val("mobility_mode", val("mobility", "walk")))
-        st.session_state.f_mobility = MOBILITY.get(mob, "도보")
-        st.session_state.f_travel = max(0, min(1440, int(val("travel_minutes", 15))))
-        st.session_state.f_prep = max(0, min(1440, int(val("preparation_minutes", 20))))
-        old_buf = int(val("buffer_minutes", 10))
-        st.session_state.f_buffer = old_buf if old_buf in BUFFER_OPTIONS else 10
-        st.session_state.f_memo = str(val("memo", ""))[:MAX_TEXT_LEN]
-        st.session_state.form_init_key = current_init_key
-
-    # 2. 현재 내 위치 GPS 자동 감지 + 좌표 기반 경로/이동시간 자동 계산
-    if st.session_state.get("request_gps"):
-        loc_data = get_geolocation(component_key="ontime_gps_sensor")
-        if loc_data:
-            if "coords" in loc_data:
-                lat = loc_data["coords"]["latitude"]
-                lon = loc_data["coords"]["longitude"]
-                try:
-                    detected_addr = reverse_geocode_coords(lat, lon)
-                except Exception:
-                    detected_addr = f"현재 위치 ({round(lat, 4)}, {round(lon, 4)})"
-
-                st.session_state.f_departure = detected_addr
-                st.session_state.gps_coords = (lat, lon)
-                st.session_state.request_gps = False
-
-                dst_now = st.session_state.f_location.strip()
-                if dst_now and not check_unrealistic_input(location=dst_now)[0]:
-                    try:
-                        mob_code = LABEL_TO_MOBILITY[st.session_state.f_mobility]
-                        r_info = estimate_route_minutes(
-                            detected_addr, dst_now, mob_code, dep_coords_override=(lat, lon)
-                        )
-                        st.session_state.f_travel = r_info["minutes"]
-                        st.session_state.route_info = r_info
-                    except Exception:
-                        pass
-                st.rerun()
-            elif "error" in loc_data:
-                st.session_state.request_gps = False
-                st.error(
-                    "⚠️ 브라우저 위치 권한이 거부되었거나 GPS를 불러올 수 없습니다. 브라우저 주소창 왼쪽 자물쇠 아이콘에서 '위치 권한'을 허용해 주세요."
+        with st.form("schedule_editor", clear_on_submit=False):
+            title = st.text_input("일정 이름", key="f_title", max_chars=MAX_TEXT_LEN)
+            c1, c2 = st.columns(2)
+            with c1:
+                st.text_input("출발지", key="f_departure", max_chars=MAX_TEXT_LEN)
+            with c2:
+                st.text_input("목적지", key="f_location", max_chars=MAX_TEXT_LEN)
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                day = st.date_input("일정 날짜", key="f_day")
+            with c2:
+                start = st.time_input("시작 시간", key="f_start", step=300)
+            with c3:
+                st.selectbox("이동수단", list(MOBILITY.values()), key="f_mobility")
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                travel = st.number_input("이동시간(분)", 0, 1440, key="f_travel", step=5)
+            with c2:
+                prep = st.number_input("준비시간(분)", 0, 1440, key="f_prep", step=5)
+            with c3:
+                buffer = st.select_slider(
+                    "여유시간", options=BUFFER_OPTIONS, key="f_buffer", format_func=lambda x: f"{x}분"
                 )
+            memo = st.text_area("메모", key="f_memo", height=60, max_chars=MAX_TEXT_LEN)
+            save = st.form_submit_button("💾 저장", use_container_width=True)
 
-    lc1, lc2, lc3 = st.columns([2, 2, 1])
-    with lc1:
-        st.text_input("출발지", key="f_departure", max_chars=MAX_TEXT_LEN, placeholder="예: 강릉역 또는 아래 버튼으로 GPS 감지")
-    with lc2:
-        st.text_input("목적지", key="f_location", max_chars=MAX_TEXT_LEN, placeholder="예: 가톨릭관동대학교")
-    with lc3:
-        st.selectbox("이동수단", list(MOBILITY.values()), key="f_mobility")
-
-    btn_c1, btn_c2 = st.columns(2)
-    with btn_c1:
-        if st.button("📡 현재 내 위치 GPS로 자동 찾기", use_container_width=True):
-            st.session_state.request_gps = True
-            st.rerun()
-    with btn_c2:
-        if st.button("🗺️ 좌표 변환 및 실제 이동시간 계산", use_container_width=True):
-            dep_q = st.session_state.f_departure.strip()
-            dst_q = st.session_state.f_location.strip()
-            if not dep_q or not dst_q:
-                st.warning("⚠️ 출발지와 목적지를 모두 입력해 주세요.")
+        if save:
+            clean_title = title.strip()[:MAX_TEXT_LEN]
+            clean_loc = st.session_state.f_location.strip()[:MAX_TEXT_LEN]
+            clean_dep = st.session_state.f_departure.strip()[:MAX_TEXT_LEN]
+            clean_memo = memo.strip()[:MAX_TEXT_LEN]
+            if len(clean_title) < 2 or len(clean_loc) < 2:
+                st.error("⚠️ 일정 이름과 목적지는 2자 이상 필수입니다.")
             else:
-                is_bad, bad_msg = check_unrealistic_input(location=dst_q, departure=dep_q)
+                is_bad, bad_msg = check_unrealistic_input(clean_title, clean_loc, clean_dep)
                 if is_bad:
                     st.error(f"⚠️ {bad_msg}")
                 else:
-                    try:
-                        mob_code = LABEL_TO_MOBILITY[st.session_state.f_mobility]
-                        gps_ov = st.session_state.get("gps_coords")
-                        with st.spinner(f"'{dep_q}' → '{dst_q}' 좌표 변환 및 OSRM 경로를 조회하고 있습니다..."):
-                            r_info = estimate_route_minutes(dep_q, dst_q, mob_code, dep_coords_override=gps_ov)
-                        st.session_state.f_travel = r_info["minutes"]
-                        st.session_state.route_info = r_info
-                        st.success(
-                            f"좌표 경로 계산 완료! 실거리 {r_info['distance_km']}km · {st.session_state.f_mobility} {r_info['minutes']}분이 자동 입력되었습니다."
-                        )
-                        st.rerun()
-                    except Exception as exc:
-                        st.error(f"좌표 경로 조회 실패: {exc}")
-
-    if st.session_state.get("gps_coords") and not st.session_state.get("route_info"):
-        glat, glon = st.session_state.gps_coords
-        st.success(f"📡 **현재 GPS 위치 감지 완료:** {st.session_state.f_departure} (위도 {round(glat, 5)}, 경도 {round(glon, 5)})")
-
-    if st.session_state.get("route_info"):
-        ri = st.session_state.route_info
-        dep_lat, dep_lon = ri["dep_coords"]
-        dst_lat, dst_lon = ri["dst_coords"]
-        st.info(
-            f"📌 **좌표 탐색 결과:** {st.session_state.f_departure} ({dep_lat}, {dep_lon}) → "
-            f"{st.session_state.f_location} ({dst_lat}, {dst_lon}) | "
-            f"실거리 **약 {ri['distance_km']}km** · **{st.session_state.f_mobility} {ri['minutes']}분**"
-        )
-
-    # 3. 상세 정보 및 저장 폼
-    with st.form("schedule_editor", clear_on_submit=False):
-        title = st.text_input("일정 이름", key="f_title", max_chars=MAX_TEXT_LEN, placeholder="예: 캡스톤디자인 발표")
-        c1, c2 = st.columns(2)
-        with c1:
-            day = st.date_input("일정 날짜", key="f_day")
-        with c2:
-            start = st.time_input("일정 시작 시간", key="f_start", step=300)
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            travel = st.number_input("이동시간(분)", 0, 1440, key="f_travel", step=5)
-        with c2:
-            prep = st.number_input("준비시간(분)", 0, 1440, key="f_prep", step=5)
-        with c3:
-            buffer = st.select_slider(
-                "여유시간", options=BUFFER_OPTIONS, key="f_buffer", format_func=lambda x: f"{x}분"
-            )
-        memo = st.text_area("메모", key="f_memo", height=70, max_chars=MAX_TEXT_LEN)
-        save = st.form_submit_button("💾 일정 저장", use_container_width=True)
-
-    if save:
-        clean_title = title.strip()[:MAX_TEXT_LEN]
-        clean_loc = st.session_state.f_location.strip()[:MAX_TEXT_LEN]
-        clean_dep = st.session_state.f_departure.strip()[:MAX_TEXT_LEN]
-        clean_memo = memo.strip()[:MAX_TEXT_LEN]
-
-        if len(clean_title) < 2 or len(clean_loc) < 2:
-            st.error("⚠️ 일정 이름과 목적지는 2자 이상 필수입니다.")
-        elif int(travel) <= 0 or int(travel) > 600:
-            st.error("⚠️ 현실적인 이동시간(1분 ~ 600분 이내)을 입력해 주세요.")
-        else:
-            with st.spinner("일정 및 장소의 현실성을 검증하고 있습니다..."):
-                is_bad, bad_msg = check_unrealistic_input(
-                    title=clean_title, location=clean_loc, departure=clean_dep
-                )
-            if is_bad:
-                st.error(f"⚠️ {bad_msg}")
-            else:
-                event, departure, prep_dt = departure_values(day, start, travel, buffer, prep)
-                fields = dict(
-                    title=clean_title,
-                    location=clean_loc,
-                    departure_location=clean_dep,
-                    date=day.isoformat(),
-                    start_time=start.strftime("%H:%M"),
-                    departure_time=departure.strftime("%H:%M"),
-                    travel_minutes=int(travel),
-                    buffer_minutes=int(buffer),
-                    preparation_minutes=int(prep),
-                    mobility_mode=LABEL_TO_MOBILITY[st.session_state.f_mobility],
-                    memo=clean_memo,
-                )
-                try:
+                    _, departure, _ = departure_values(day, start, travel, buffer, prep)
+                    fields = dict(
+                        title=clean_title,
+                        location=clean_loc,
+                        departure_location=clean_dep,
+                        date=day.isoformat(),
+                        start_time=start.strftime("%H:%M"),
+                        departure_time=departure.strftime("%H:%M"),
+                        travel_minutes=max(1, min(600, int(travel))),
+                        buffer_minutes=int(buffer),
+                        preparation_minutes=max(0, min(1440, int(prep))),
+                        mobility_mode=LABEL_TO_MOBILITY[st.session_state.f_mobility],
+                        memo=clean_memo,
+                    )
                     if existing:
                         update_schedule(existing.id, **fields)
                         st.success("일정을 수정했습니다.")
                     else:
                         add_schedule(Schedule.create(**fields))
                         st.success("일정을 저장했습니다.")
-                    for k in ("edit_schedule_id", "ai_extracted", "form_init_key", "route_info", "gps_coords", "request_gps"):
-                        st.session_state.pop(k, None)
+                    st.session_state.pop("edit_schedule_id", None)
+                    st.session_state.pop("form_init_key", None)
                     st.session_state.show_inline_editor = False
                     st.session_state.selected_day = day
                     st.session_state.page = "홈"
                     st.rerun()
-                except Exception as exc:
-                    st.error(f"저장 실패: {exc}")
 
 
 def change_page():
@@ -761,49 +693,28 @@ for key, default in {
     "page": "홈",
     "selected_day": now_kst().date(),
     "calendar_month": now_kst().date().replace(day=1),
-    "list_view": True,
-    "show_howto": False,
     "show_inline_editor": False,
     "sound_enabled": True,
-    "ai_text": "",
     "edit_schedule_id": None,
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
 
 
+# 사이드바: API 관련 UI 완전 제거
 with st.sidebar:
     st.markdown("# ⏰ OnTime")
     st.caption("늦지 않도록, 여유롭게")
 
     st.radio(
         "메뉴",
-        ["홈", "전체 일정", "지난 일정", "알림 기록", "일정 등록"],
+        ["홈", "전체 일정", "지난 일정", "일정 등록"],
         key="sidebar_navigation",
         on_change=change_page,
     )
 
     st.divider()
     st.toggle("소리 알림 설정", key="sound_enabled")
-
-    client_ok = get_gemini_client() is not None
-    if client_ok:
-        st.info("Gemini API 키가 설정되어 있습니다.")
-        if st.button("🔌 Gemini API 연결 테스트", use_container_width=True, key="test_gemini_api"):
-            try:
-                with st.spinner("Gemini API 연결 확인 중..."):
-                    tested_model = test_gemini_connection()
-                st.session_state.gemini_test_result = f"성공 · {tested_model}"
-            except Exception as exc:
-                st.session_state.gemini_test_result = f"실패 · {str(exc)}"
-        result = st.session_state.get("gemini_test_result")
-        if result:
-            if result.startswith("성공"):
-                st.success(f"Gemini API 연결 {result}")
-            else:
-                st.error(f"Gemini API 연결 {result}")
-    else:
-        st.warning("Gemini API 연결 안 됨: .env 또는 Streamlit Secrets에 GEMINI_API_KEY를 입력해 주세요.")
 
 schedules = load_all()
 
@@ -812,7 +723,6 @@ if st.session_state.page == "일정 등록":
 elif st.session_state.page == "홈":
     st.title("⏰ OnTime")
     show_live_clock()
-    st.caption("달력에서 날짜를 누르면 바로 일정 입력칸이 열립니다.")
 
     m1, m2, m3 = st.columns([1, 3, 1])
     with m1:
@@ -845,7 +755,7 @@ elif st.session_state.page == "홈":
     day_schedules = [s for s in schedules if s.date == selected.isoformat()]
     day_schedules.sort(key=lambda x: x.start_time)
     if not day_schedules:
-        st.info("선택한 날짜에 등록된 일정이 없습니다. 위 달력에서 날짜를 눌러 바로 추가하세요.")
+        st.info("선택한 날짜에 등록된 일정이 없습니다.")
     else:
         for s in day_schedules:
             show_schedule_card(s, key_prefix="home")
@@ -881,11 +791,8 @@ elif st.session_state.page == "지난 일정":
             st.caption(f"지난 일정 {len(items)}개")
             for s in items:
                 show_schedule_card(s, key_prefix="past", show_actions=False)
-    except Exception as exc:
-        st.error(f"지난 일정을 불러오는 중 문제가 발생했습니다: {exc}")
-elif st.session_state.page == "알림 기록":
-    st.title("알림 기록")
-    st.info("아직 기록된 알림이 없습니다.")
+    except Exception:
+        st.info("지난 일정을 불러올 수 없습니다.")
 
 st.divider()
 st.caption("OnTime · 일정 관리 및 출발시간 계산")
