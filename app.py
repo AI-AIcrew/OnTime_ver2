@@ -43,6 +43,7 @@ class Schedule:
     preparation_minutes: int
     mobility_mode: str
     memo: str = ""
+    punctuality: str = ""  # "", "on_time", "late"
 
     @classmethod
     def create(cls, **kwargs):
@@ -53,7 +54,11 @@ def load_schedules():
     if not DATA_FILE.exists():
         return []
     raw = json.loads(DATA_FILE.read_text(encoding="utf-8") or "[]")
-    return [Schedule(**item) for item in raw]
+    items = []
+    for item in raw:
+        item.setdefault("punctuality", "")
+        items.append(Schedule(**item))
+    return items
 
 
 def _save_all(items):
@@ -99,6 +104,14 @@ BUFFER_OPTIONS = [5, 10, 15, 20, 30, 45, 60]
 WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
 MAX_TEXT_LEN = 100
 KST = ZoneInfo("Asia/Seoul")
+
+# 자주 가는 장소 프리셋
+FAVORITE_PLACES = [
+    {"label": "🏫 학교", "title": "학교 수업", "location": "가톨릭관동대학교", "mobility": "도보"},
+    {"label": "🚉 강릉역", "title": "기차/역 이동", "location": "강릉역", "mobility": "자동차"},
+    {"label": "☕ 카페", "title": "카페 작업", "location": "안목해변 카페거리", "mobility": "자동차"},
+    {"label": "🏠 집", "title": "귀가", "location": "강릉 내곡동", "mobility": "도보"},
+]
 
 UNREALISTIC_PATTERN = re.compile(
     r"(수성|금성|화성|목성|토성|천왕성|해왕성|명왕성|달나라|우주|은하계|안드로메다|블랙홀|외계|"
@@ -165,6 +178,46 @@ def check_unrealistic_input(title="", location="", departure=""):
     return False, ""
 
 
+# ============================================================================
+# 날씨 조회 (Open-Meteo 무료 API · 별도 키 불필요)
+# ============================================================================
+@st.cache_data(ttl=900, show_spinner=False)
+def fetch_current_weather(lat=37.7519, lon=128.8761):
+    try:
+        url = "https://api.open-meteo.com/v1/forecast"
+        params = {
+            "latitude": round(lat, 3),
+            "longitude": round(lon, 3),
+            "current": "temperature_2m,weather_code",
+            "timezone": "Asia/Seoul",
+        }
+        resp = requests.get(url, params=params, timeout=4)
+        resp.raise_for_status()
+        cur = resp.json().get("current", {})
+        temp = cur.get("temperature_2m")
+        code = int(cur.get("weather_code", 0))
+
+        # WMO 날씨 코드 해석
+        if code in (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99):
+            return {"temp": temp, "label": "🌧️ 비/소나기", "is_bad": True, "tip": "비가 오니 우산을 챙기고 평소보다 20% 일찍 출발해요."}
+        if code in (71, 73, 75, 77, 85, 86):
+            return {"temp": temp, "label": "❄️ 눈", "is_bad": True, "tip": "눈길 미끄럼 주의! 이동시간에 여유를 20% 더했어요."}
+        if code in (45, 48):
+            return {"temp": temp, "label": "🌫️ 안개", "is_bad": False, "tip": "안개가 짙으니 시야 확보에 유의하세요."}
+        if code in (1, 2, 3):
+            return {"temp": temp, "label": "⛅ 구름/흐림", "is_bad": False, "tip": "이동하기 무난한 날씨입니다."}
+        return {"temp": temp, "label": "☀️ 맑음", "is_bad": False, "tip": "쾌적한 날씨입니다."}
+    except Exception:
+        return None
+
+
+def apply_weather_buffer(travel_minutes, mobility_code, weather):
+    if weather and weather.get("is_bad") and mobility_code in ("walk", "bicycle", "scooter"):
+        extra = max(5, round(travel_minutes * 0.2))
+        return travel_minutes + extra, extra
+    return travel_minutes, 0
+
+
 st.markdown(
     f"""
 <style>
@@ -200,10 +253,6 @@ h1,h2,h3,h4,h5,h6 {{ color:{DARK} !important; font-weight:700 !important; }}
 [role="option"]:hover, [role="option"][aria-selected="true"] {{ background:#F3EDE6 !important; color:#5B514A !important; }}
 
 input[type="radio"], input[type="checkbox"] {{ accent-color:#B69A82 !important; }}
-[data-testid="stRadio"] [role="radio"][aria-checked="true"] {{ background:#F0E8DF !important; border-color:#BDA894 !important; }}
-[data-testid="stCheckbox"] [data-baseweb="checkbox"] > div {{ background:#F7F2EC !important; border-color:#CDBEAF !important; }}
-[data-testid="stSlider"] [data-baseweb="slider"] div {{ background-color:#C7B29D !important; }}
-
 .stButton>button, .stDownloadButton>button, .stFormSubmitButton>button {{
     border-radius:11px !important; border:1px solid #D9CEC3 !important;
     background:#F7F2EC !important; color:#756458 !important;
@@ -218,20 +267,18 @@ input[type="radio"], input[type="checkbox"] {{ accent-color:#B69A82 !important; 
     color:#FFFFFF !important;
     -webkit-text-fill-color:#FFFFFF !important;
 }}
-.stButton>button[kind="primary"]:hover, .stFormSubmitButton>button[kind="primary"]:hover {{
-    background:#68788E !important;
-    border-color:#68788E !important;
-    color:#FFFFFF !important;
-    -webkit-text-fill-color:#FFFFFF !important;
-}}
 div[data-testid="stExpander"] {{ background:#FFFEFC !important; border:1px solid #E5DCD2 !important; border-radius:13px; }}
 div[data-testid="stExpander"] summary, div[data-testid="stExpander"] summary span {{ color:{DARK} !important; font-weight:650 !important; }}
 .ontime-card {{ background:#FFFEFC !important; color:{TEXT} !important; border:1px solid {BORDER} !important; border-radius:16px; padding:16px 18px; margin:7px 0; font-size:1rem; line-height:1.7; }}
 .ontime-card b {{ color:{DARK} !important; font-size:1.08rem; }}
 .ontime-muted {{ color:#81766D !important; font-size:.92rem; }}
 .ontime-pill {{ display:inline-block; background:#F3EAE0 !important; color:#806B5C !important; border-radius:20px; padding:3px 10px; font-size:.84rem; font-weight:650; }}
+.countdown-banner {{ border-radius:16px; padding:16px 20px; margin:8px 0 12px 0; border:1px solid #E5DCD2; }}
+.countdown-normal {{ background:#F3EAE0 !important; }}
+.countdown-warn {{ background:#FCE9D6 !important; border-color:#E7B786 !important; }}
+.countdown-urgent {{ background:#FBE0DD !important; border-color:#DC8D84 !important; }}
+div[data-testid="stMetric"] {{ background:#FFFEFC !important; border:1px solid {BORDER} !important; padding:12px; border-radius:14px; }}
 [data-testid="stAlert"] {{ background:#F6F1EA !important; border:1px solid #E7DDD2 !important; }}
-[data-testid="stAlert"], [data-testid="stAlert"] p, [data-testid="stAlert"] span {{ color:{TEXT} !important; }}
 hr {{ border-color:#EAE2D9 !important; }}
 </style>
 """,
@@ -307,7 +354,6 @@ def estimate_route_minutes(departure_name, destination_name, mobility_code, dep_
 
 
 def auto_detect_current_location():
-    """앱 로드 시 자동으로 브라우저 GPS 현재 위치를 감지해 세션에 저장합니다."""
     if st.session_state.get("detected_dep") or st.session_state.get("gps_failed"):
         return
     loc_data = get_geolocation(component_key="ontime_auto_gps")
@@ -324,14 +370,6 @@ def auto_detect_current_location():
             st.rerun()
         elif "error" in loc_data:
             st.session_state.gps_failed = True
-
-
-@st.fragment(run_every="1s")
-def show_live_clock():
-    now = now_kst()
-    st.markdown(
-        f"**{now.strftime('%Y년 %m월 %d일')} · {WEEKDAYS[now.weekday()]}요일** `{now.strftime('%H:%M:%S')}`"
-    )
 
 
 def parse_date(value, fallback):
@@ -353,6 +391,59 @@ def parse_time(value, fallback):
     return fallback
 
 
+def schedule_dt(s):
+    return datetime.combine(parse_date(s.date, date.min), parse_time(s.start_time, time.min)).replace(tzinfo=KST)
+
+
+def schedule_departure_dt(s):
+    dep_str = s.departure_time or s.start_time
+    return datetime.combine(parse_date(s.date, date.min), parse_time(dep_str, time.min)).replace(tzinfo=KST)
+
+
+# 1번 기능: 출발 임박 카운트다운 배너 (1초마다 자동 갱신)
+@st.fragment(run_every="1s")
+def show_countdown_banner(schedules):
+    now = now_kst()
+    upcoming = [s for s in schedules if schedule_dt(s) >= now]
+    upcoming.sort(key=schedule_departure_dt)
+
+    clock_line = f"**{now.strftime('%Y년 %m월 %d일')} · {WEEKDAYS[now.weekday()]}요일** `{now.strftime('%H:%M:%S')}`"
+    st.markdown(clock_line)
+
+    if not upcoming:
+        return
+
+    nxt = upcoming[0]
+    dep_dt = schedule_departure_dt(nxt)
+    diff_sec = int((dep_dt - now).total_seconds())
+
+    if diff_sec <= 0:
+        css_cls = "countdown-urgent"
+        status_txt = f"🚨 지금 출발해야 해요! ({nxt.start_time} 시작)"
+    elif diff_sec <= 600:
+        css_cls = "countdown-urgent"
+        mins, secs = divmod(diff_sec, 60)
+        status_txt = f"🔥 출발까지 {mins}분 {secs:02d}초 남음"
+    elif diff_sec <= 1800:
+        css_cls = "countdown-warn"
+        mins, secs = divmod(diff_sec, 60)
+        status_txt = f"⏳ 출발까지 {mins}분 {secs:02d}초 남음"
+    else:
+        css_cls = "countdown-normal"
+        hours, rem = divmod(diff_sec, 3600)
+        mins = rem // 60
+        status_txt = f"🚪 출발까지 약 {hours}시간 {mins}분 남음" if hours else f"🚪 출발까지 {mins}분 남음"
+
+    st.markdown(
+        f"""<div class="countdown-banner {css_cls}">
+        <b style="font-size:1.1rem; color:{DARK};">다음 일정: {nxt.title}</b> · <span class="ontime-pill">{nxt.departure_time} 출발</span><br>
+        <span style="font-size:1.02rem; font-weight:700; color:{TEXT};">{status_txt}</span>
+        <span class="ontime-muted"> (📍 {nxt.location})</span>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+
+
 def normalize_mobility(value):
     aliases = {
         "walking": "walk", "on foot": "walk", "bike": "bicycle", "cycling": "bicycle",
@@ -369,7 +460,7 @@ def analyze_schedule_with_ai(text, default_date_str):
     prompt = f'''너는 일정 정보 추출 도우미다. 기준 날짜는 {default_date_str} 이다.
 사용자 문장에서 일정 정보를 추출하라. 날짜 언급이 없으면 기준 날짜({default_date_str})를 사용하라.
 시간 언급이 없으면 "09:00", 이동수단 언급이 없으면 "walk"로 둔다.
-출발지는 문장에 없으면 빈 문자열("")로 둔다 (앱이 GPS 현재 위치로 자동 채움).
+출발지는 문장에 없으면 빈 문자열("")로 둔다.
 이동수단은 walk/bicycle/scooter/car 중 하나.
 반드시 JSON 객체만 반환: {{"title":"일정명","location":"목적지","departure_location":"","date":"YYYY-MM-DD",
 "start_time":"HH:MM","mobility":"walk","travel_minutes":15,"preparation_minutes":20,"buffer_minutes":10,"memo":""}}'''
@@ -402,21 +493,31 @@ def load_all():
         return []
 
 
-def schedule_dt(s):
-    schedule_day = parse_date(getattr(s, "date", None), date.min)
-    schedule_time = parse_time(getattr(s, "start_time", None), time.min)
-    return datetime.combine(schedule_day, schedule_time).replace(tzinfo=KST)
-
-
-def show_schedule_card(s, show_actions=True, key_prefix="card"):
+def show_schedule_card(s, show_actions=True, show_punctuality=False, key_prefix="card"):
     dep = s.departure_time or "미계산"
+    badge = ""
+    if s.punctuality == "on_time":
+        badge = " <span class='ontime-pill' style='background:#E2EFE0 !important; color:#3B6638 !important;'>✅ 정시 출발</span>"
+    elif s.punctuality == "late":
+        badge = " <span class='ontime-pill' style='background:#FBE0DD !important; color:#9C3D34 !important;'>😅 지각</span>"
+
     st.markdown(
-        f"""<div class="ontime-card"><b>{s.title}</b> <span class="ontime-pill">{MOBILITY.get(s.mobility_mode, "도보")}</span><br>
+        f"""<div class="ontime-card"><b>{s.title}</b> <span class="ontime-pill">{MOBILITY.get(s.mobility_mode, "도보")}</span>{badge}<br>
     <span class="ontime-muted">{s.date} · {s.start_time} 시작 · {dep} 출발</span><br>
     📍 {s.location} 🚩 {s.departure_location or "현재 위치"}<br>
     <span class="ontime-muted">이동 {s.travel_minutes}분 · 여유 {s.buffer_minutes}분 · 준비 {s.preparation_minutes}분</span></div>""",
         unsafe_allow_html=True,
     )
+
+    if show_punctuality:
+        pc1, pc2 = st.columns(2)
+        if pc1.button("✅ 정시 출발했어요", key=f"ontime_{key_prefix}_{s.id}", use_container_width=True):
+            update_schedule(s.id, punctuality="on_time")
+            st.rerun()
+        if pc2.button("😅 늦었어요", key=f"late_{key_prefix}_{s.id}", use_container_width=True):
+            update_schedule(s.id, punctuality="late")
+            st.rerun()
+
     with st.expander(f"상세 내용 · {s.title}", expanded=False):
         st.write(f"**일정 시작:** {s.date} {s.start_time}")
         st.write(f"**출발 시간:** {s.departure_time or '미계산'}")
@@ -476,6 +577,7 @@ def calendar_view(schedules, selected_day, month):
                         st.session_state.selected_day = clicked_date
                         st.session_state.show_inline_editor = True
                         st.session_state.edit_schedule_id = None
+                        st.session_state.pop("preset_data", None)
                         st.session_state.pop("form_init_key", None)
                         st.rerun()
     st.markdown(
@@ -484,12 +586,13 @@ def calendar_view(schedules, selected_day, month):
     )
 
 
-def schedule_form_section(is_inline=False):
+def schedule_form_section(weather, is_inline=False):
     existing = None
     edit_id = st.session_state.get("edit_schedule_id")
     if edit_id:
         existing = next((x for x in load_all() if x.id == edit_id), None)
 
+    preset = st.session_state.get("preset_data")
     selected_day = st.session_state.selected_day
     if is_inline:
         hc1, hc2 = st.columns([5, 1])
@@ -503,25 +606,22 @@ def schedule_form_section(is_inline=False):
             if st.button("✖ 닫기", key="close_inline_editor", use_container_width=True):
                 st.session_state.show_inline_editor = False
                 st.session_state.edit_schedule_id = None
+                st.session_state.pop("preset_data", None)
                 st.session_state.pop("form_init_key", None)
                 st.rerun()
     else:
         st.title("일정 수정" if existing else "일정 등록")
-        st.caption("도착지와 시간만 적으면 현재 위치에서 출발시간을 자동으로 계산해 저장합니다.")
+        st.caption("도착지와 시간만 적으면 현재 위치·날씨를 반영해 출발시간을 자동 계산합니다.")
 
-    # 현재 위치 상태 표시 (자동 감지된 출발지)
     detected_dep = st.session_state.get("detected_dep")
     if detected_dep:
         st.caption(f"📡 **출발지 (자동 감지):** {detected_dep}")
     elif st.session_state.get("gps_failed"):
-        st.caption("📡 위치 권한이 꺼져 있습니다. 브라우저 주소창 왼쪽 아이콘에서 위치를 허용하면 출발지가 자동 입력됩니다.")
-    else:
-        st.caption("📡 현재 위치를 자동으로 감지하고 있습니다...")
+        st.caption("📡 위치 권한이 꺼져 있어 출발지가 자동 입력되지 않습니다. 브라우저에서 위치 권한을 허용해 주세요.")
 
-    # 1. 메인: 자연어 한 줄 입력 (도착지만 말하면 출발지는 GPS 자동 반영)
     if not existing:
         ai_text = st.text_area(
-            "도착지와 시간을 편하게 한 문장으로 적어주세요 (출발지는 현재 위치로 자동 설정)",
+            "도착지와 시간을 편하게 한 문장으로 적어주세요",
             key="quick_ai_text",
             height=90,
             max_chars=MAX_TEXT_LEN,
@@ -540,11 +640,10 @@ def schedule_form_section(is_inline=False):
                     st.error(f"⚠️ {bad_msg}")
                 else:
                     try:
-                        with st.spinner("일정 분석 및 현재 위치 기준 출발시간을 계산하고 있습니다..."):
+                        with st.spinner("일정 분석 및 출발시간을 계산하고 있습니다..."):
                             d = analyze_schedule_with_ai(raw_ai, selected_day.isoformat())
                             clean_title = str(d.get("title") or raw_ai)[:MAX_TEXT_LEN].strip()
                             clean_loc = str(d.get("location") or "미지정")[:MAX_TEXT_LEN].strip()
-                            # 문장에 출발지가 없으면 자동 감지된 GPS 현재 위치를 출발지로 사용
                             clean_dep = str(
                                 d.get("departure_location") or st.session_state.get("detected_dep") or ""
                             )[:MAX_TEXT_LEN].strip()
@@ -576,6 +675,8 @@ def schedule_form_section(is_inline=False):
                                     except Exception:
                                         pass
 
+                                # 2번 기능: 비/눈 날씨 시 도보·자전거·킥보드 여유시간 자동 보정
+                                travel, weather_extra = apply_weather_buffer(travel, mob_code, weather)
                                 _, departure_dt, _ = departure_values(day, start, travel, buffer, prep)
                                 add_schedule(
                                     Schedule.create(
@@ -596,23 +697,28 @@ def schedule_form_section(is_inline=False):
                                 st.session_state.show_inline_editor = False
                                 st.session_state.pop("quick_ai_text", None)
                                 st.session_state.page = "홈"
-                                st.success(f"✅ '{clean_title}' 등록 완료! 출발 시각: {departure_dt.strftime('%H:%M')}")
+                                extra_msg = f" (날씨 보정 +{weather_extra}분 반영)" if weather_extra else ""
+                                st.success(f"✅ '{clean_title}' 등록 완료! 출발 시각: {departure_dt.strftime('%H:%M')}{extra_msg}")
                                 st.rerun()
                     except Exception as exc:
                         st.error(f"일정 등록 중 문제가 발생했습니다: {exc}")
 
-    # 2. 선택사항: 상세 정보 직접 입력·수정 (도착지만 입력해도 자동 감지된 출발지 사용)
-    with st.expander("상세 정보 직접 입력·수정하기", expanded=bool(existing)):
-        current_init_key = f"edit_{edit_id}" if existing else f"day_{selected_day.isoformat()}_{bool(detected_dep)}"
+    with st.expander("상세 정보 직접 입력·수정하기", expanded=bool(existing or preset)):
+        preset_key = preset["location"] if preset else ""
+        current_init_key = f"edit_{edit_id}" if existing else f"day_{selected_day.isoformat()}_{preset_key}_{bool(detected_dep)}"
         if st.session_state.get("form_init_key") != current_init_key:
-            st.session_state.f_title = existing.title if existing else ""
-            st.session_state.f_location = existing.location if existing else ""
+            st.session_state.f_title = existing.title if existing else (preset["title"] if preset else "")
+            st.session_state.f_location = existing.location if existing else (preset["location"] if preset else "")
             st.session_state.f_departure = (
                 existing.departure_location if existing else (st.session_state.get("detected_dep") or "")
             )
             st.session_state.f_day = parse_date(existing.date, selected_day) if existing else selected_day
             st.session_state.f_start = parse_time(existing.start_time, time(9, 0)) if existing else time(9, 0)
-            st.session_state.f_mobility = MOBILITY.get(existing.mobility_mode, "도보") if existing else "도보"
+            st.session_state.f_mobility = (
+                MOBILITY.get(existing.mobility_mode, "도보")
+                if existing
+                else (preset["mobility"] if preset else "도보")
+            )
             st.session_state.f_travel = existing.travel_minutes if existing else 15
             st.session_state.f_prep = existing.preparation_minutes if existing else 20
             st.session_state.f_buffer = (
@@ -624,11 +730,7 @@ def schedule_form_section(is_inline=False):
         with st.form("schedule_editor", clear_on_submit=False):
             title = st.text_input("일정 이름", key="f_title", max_chars=MAX_TEXT_LEN)
             st.text_input("도착지 (목적지)", key="f_location", max_chars=MAX_TEXT_LEN, placeholder="예: 가톨릭관동대학교")
-            st.text_input(
-                "출발지 (비워두면 현재 위치 자동 적용)",
-                key="f_departure",
-                max_chars=MAX_TEXT_LEN,
-            )
+            st.text_input("출발지 (비워두면 현재 위치 자동 적용)", key="f_departure", max_chars=MAX_TEXT_LEN)
             c1, c2, c3 = st.columns(3)
             with c1:
                 day = st.date_input("일정 날짜", key="f_day")
@@ -646,7 +748,7 @@ def schedule_form_section(is_inline=False):
                     "여유시간", options=BUFFER_OPTIONS, key="f_buffer", format_func=lambda x: f"{x}분"
                 )
             memo = st.text_area("메모", key="f_memo", height=60, max_chars=MAX_TEXT_LEN)
-            save = st.form_submit_button("💾 저장 (경로·출발시간 자동 계산)", use_container_width=True)
+            save = st.form_submit_button("💾 저장 (경로·날씨 반영 출발시간 자동 계산)", use_container_width=True)
 
         if save:
             clean_title = title.strip()[:MAX_TEXT_LEN]
@@ -678,6 +780,7 @@ def schedule_form_section(is_inline=False):
                         except Exception:
                             pass
 
+                    calc_travel, _ = apply_weather_buffer(calc_travel, mob_code, weather)
                     _, departure, _ = departure_values(day, start, calc_travel, buffer, prep)
                     fields = dict(
                         title=clean_title,
@@ -699,6 +802,7 @@ def schedule_form_section(is_inline=False):
                         add_schedule(Schedule.create(**fields))
                         st.success("일정을 저장했습니다.")
                     st.session_state.pop("edit_schedule_id", None)
+                    st.session_state.pop("preset_data", None)
                     st.session_state.pop("form_init_key", None)
                     st.session_state.show_inline_editor = False
                     st.session_state.selected_day = day
@@ -710,6 +814,7 @@ def change_page():
     st.session_state.page = st.session_state.sidebar_navigation
     if st.session_state.page != "일정 등록":
         st.session_state.pop("edit_schedule_id", None)
+        st.session_state.pop("preset_data", None)
         st.session_state.pop("form_init_key", None)
 
 
@@ -724,8 +829,11 @@ for key, default in {
     if key not in st.session_state:
         st.session_state[key] = default
 
-# 앱 실행 시 자동으로 현재 위치(GPS) 감지 시도
 auto_detect_current_location()
+
+# 현재 좌표(또는 강릉 기본 좌표)로 실시간 날씨 조회
+coords = st.session_state.get("gps_coords")
+weather = fetch_current_weather(coords[0], coords[1]) if coords else fetch_current_weather()
 
 with st.sidebar:
     st.markdown("# ⏰ OnTime")
@@ -739,15 +847,23 @@ with st.sidebar:
     )
 
     st.divider()
+    if weather:
+        temp_txt = f" {weather['temp']}°C" if weather["temp"] is not None else ""
+        st.caption(f"현재 날씨: **{weather['label']}{temp_txt}**")
     st.toggle("소리 알림 설정", key="sound_enabled")
 
 schedules = load_all()
 
 if st.session_state.page == "일정 등록":
-    schedule_form_section(is_inline=False)
+    schedule_form_section(weather, is_inline=False)
 elif st.session_state.page == "홈":
     st.title("⏰ OnTime")
-    show_live_clock()
+    # 1번 기능: 실시간 카운트다운 배너
+    show_countdown_banner(schedules)
+
+    # 2번 기능: 날씨 팁 표시
+    if weather:
+        st.caption(f"{weather['label']} ({weather['temp']}°C) · {weather['tip']}")
 
     m1, m2, m3 = st.columns([1, 3, 1])
     with m1:
@@ -770,9 +886,20 @@ elif st.session_state.page == "홈":
 
     calendar_view(schedules, st.session_state.selected_day, st.session_state.calendar_month)
 
+    # 3번 기능: 자주 가는 장소 원터치 등록 버튼
+    st.markdown("**자주 가는 장소 빠른 등록**")
+    fav_cols = st.columns(len(FAVORITE_PLACES))
+    for i, fav in enumerate(FAVORITE_PLACES):
+        if fav_cols[i].button(fav["label"], key=f"fav_{i}", use_container_width=True):
+            st.session_state.preset_data = fav
+            st.session_state.edit_schedule_id = None
+            st.session_state.show_inline_editor = True
+            st.session_state.pop("form_init_key", None)
+            st.rerun()
+
     if st.session_state.get("show_inline_editor"):
         st.markdown("<div class='ontime-card'>", unsafe_allow_html=True)
-        schedule_form_section(is_inline=True)
+        schedule_form_section(weather, is_inline=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
     selected = st.session_state.selected_day
@@ -804,20 +931,30 @@ elif st.session_state.page == "전체 일정":
         st.info("등록된 일정이 없습니다.")
     for s in items:
         show_schedule_card(s, key_prefix="all")
+
 elif st.session_state.page == "지난 일정":
     st.title("지난 일정")
     now = now_kst()
-    try:
-        items = [s for s in schedules if schedule_dt(s) < now]
-        items.sort(key=schedule_dt, reverse=True)
-        if not items:
-            st.info("지난 일정이 없습니다.")
-        else:
-            st.caption(f"지난 일정 {len(items)}개")
-            for s in items:
-                show_schedule_card(s, key_prefix="past", show_actions=False)
-    except Exception:
-        st.info("지난 일정을 불러올 수 없습니다.")
+    items = [s for s in schedules if schedule_dt(s) < now]
+    items.sort(key=schedule_dt, reverse=True)
+
+    # 4번 기능: 정시 출발 / 지각 통계
+    recorded = [s for s in items if s.punctuality in ("on_time", "late")]
+    on_time_cnt = sum(1 for s in recorded if s.punctuality == "on_time")
+    late_cnt = sum(1 for s in recorded if s.punctuality == "late")
+    rate = round((on_time_cnt / len(recorded)) * 100) if recorded else 0
+
+    mc1, mc2, mc3 = st.columns(3)
+    mc1.metric("정시 출발률", f"{rate}%" if recorded else "-")
+    mc2.metric("정시 출발", f"{on_time_cnt}회")
+    mc3.metric("지각", f"{late_cnt}회")
+    st.divider()
+
+    if not items:
+        st.info("지난 일정이 없습니다.")
+    else:
+        for s in items:
+            show_schedule_card(s, key_prefix="past", show_actions=False, show_punctuality=True)
 
 st.divider()
 st.caption("OnTime · 일정 관리 및 출발시간 계산")
